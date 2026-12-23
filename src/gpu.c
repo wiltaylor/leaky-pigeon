@@ -11,14 +11,14 @@ typedef struct {
     DISPENV view;
     DRAWENV draw;
     uint32_t first;
-    uint32_t cmds[8192];
+    uint32_t cmds[LIST_BYTES/4];
 } Buffer;
 
 static Buffer buffers[2];
 static int current, last_page;
 static uint32_t *cursor, *tail;
 static uint32_t discard[32];
-unsigned peak_bytes;
+unsigned peak_bytes,overflows;
 
 static void begin(void) {
     Buffer *b = &buffers[current];
@@ -32,7 +32,10 @@ static void begin(void) {
  * pages and blend modes can be interleaved without a sort. */
 static inline void *command(int bytes) {
     uint32_t *p = cursor;
-    if (p + bytes/4 > buffers[current].cmds + 8192) return discard;
+    if (p + bytes/4 > buffers[current].cmds + LIST_BYTES/4) {
+        overflows++;
+        return discard;
+    }
     cursor += bytes/4;
     catPrim(tail, p);
     tail = p;
@@ -42,6 +45,66 @@ static inline void *command(int bytes) {
 #define RGB(p, color) setRGB0(p, (color) >> 16, (color) >> 8, (color))
 #define PX(page) (320 + ((page) % 5) * 128)
 #define PY(page) ((page) < 5 ? 256 : 0)
+
+/* The PS1 has no depth buffer. Append each visible polygon to a 4 cm
+ * depth bucket. Concatenate only nonempty buckets back to front before
+ * drawing the HUD. Packet storage is part of the double-buffered list. */
+#define BINS 1536
+static struct { uint32_t *head, *last; } order[BINS];
+static inline uint32_t *polygon(int z, unsigned length) {
+    uint32_t *p=cursor;
+    if (p+length+1>buffers[current].cmds+LIST_BYTES/4) {
+        overflows++;
+        return discard;
+    }
+    cursor+=length+1;
+    *p=length<<24;
+    if (z<=0) {
+        catPrim(tail,p);
+        tail=p;
+    } else {
+        int slot=(z>>2)<BINS ? z>>2 : BINS-1;
+        if (order[slot].head) catPrim(order[slot].last,p);
+        else order[slot].head=p;
+        order[slot].last=p;
+    }
+    return p;
+}
+void geometry_end(void) {
+    for (int i=BINS-1;i>=0;i--) {
+        if (!order[i].head) continue;
+        catPrim(tail,order[i].head);
+        tail=order[i].last;
+        order[i].head=NULL;
+    }
+    last_page=-1;
+}
+/* Perimeter order A-B-C-D becomes A-B-D-C for the GPU triangle strip. */
+void face3(int z, uint32_t a, uint32_t b, uint32_t c, uint32_t rgb) {
+    uint32_t *p=polygon(z,4);
+    p[1]=0x20000000|rgb;
+    p[2]=a; p[3]=b; p[4]=c;
+}
+void face4(int z, uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint32_t rgb) {
+    uint32_t *p=polygon(z,5);
+    p[1]=0x28000000|rgb;
+    p[2]=a; p[3]=b; p[4]=d; p[5]=c;
+}
+void mapping(int z, uint32_t a, uint32_t b, uint32_t c, uint32_t d,
+             int page, int u, int v, int w, int h, int tint) {
+    POLY_FT4 *p=(POLY_FT4*)polygon(z,9);
+    setPolyFT4(p);
+    *(uint32_t*)&p->x0=a;
+    *(uint32_t*)&p->x1=b;
+    *(uint32_t*)&p->x2=d;
+    *(uint32_t*)&p->x3=c;
+    int eu=u+w-(w>0?1:-1), ev=v+h-(h>0?1:-1);
+    setUV4(p,u,v, eu,v, u,ev, eu,ev);
+    setClut(p,0,480+page);
+    setTPage(p,1,0,PX(page),PY(page));
+    RGB(p,tint);
+    last_page=-1;
+}
 
 static void upload(int x, int y, int w, int h, const uint32_t *data) {
     RECT dest = { x, y, w, h };

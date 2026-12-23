@@ -1,6 +1,7 @@
 cmake_minimum_required(VERSION 3.21)
-project(LeakyPigeon LANGUAGES C ASM VERSION 1.0)
-psn00bsdk_add_executable(pigeon GPREL src/main.c src/gpu.c src/game.c src/ui.c src/scene.c src/sound.c)
+project(LeakyPigeon LANGUAGES C ASM VERSION 2.0.0)
+psn00bsdk_add_executable(pigeon GPREL src/main.c src/gpu.c src/game.c src/ui.c src/scene.c src/sound.c
+  src/models.c src/city.c src/traffic.c src/cues.c)
 target_include_directories(pigeon PRIVATE "${PROJECT_SOURCE_DIR}/build/art")
 target_compile_options(pigeon PRIVATE -Wall -Wextra -fno-strict-aliasing)
 foreach(asset sounds title ui skies streets cast)

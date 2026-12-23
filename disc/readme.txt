@@ -1,8 +1,8 @@
-LEAKY PIGEON  /  The Daily Coo  /  NTSC  /  1 player
+LEAKY PIGEON 3D  /  The Daily Coo  /  NTSC  /  1 player
 
-D-pad   Fly in any direction
-Cross   Poop on cyclists
-Circle  Leak a file to the press van
+D-pad   Steer left/right and climb/dive with up/down
+Cross   Line up with a cyclist and poop
+Circle  Match the press van lane and hold to leak a file
 Start   Fly / pause
 
 Original PlayStation homebrew. Runs with a digital controller on port 1.

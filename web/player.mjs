@@ -1,4 +1,4 @@
-import {Console} from "./console.mjs";
+import {Console} from "./console.mjs?v=2";
 
 const get = id => document.getElementById(id);
 const screen = get("screen"), player = get("player"), pad = get("dpad");

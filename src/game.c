@@ -32,7 +32,7 @@ const char *const quips[] = {
     "WHY ME?!", "ON MY NEW BIKE?", "THAT BIRD!", "COO DID IT?", "I'M TELLING!"
 };
 const char *const messages[] = {
-    "", "GRAB A YELLOW FILE FIRST", "FLY OVER THE PRESS VAN",
+    "", "GRAB A YELLOW FILE FIRST", "MATCH THE PRESS VAN LANE",
     "PRESS VAN ON ITS WAY!", "TOAST! RAPID FIRE!", "WATCH THE SKY!",
     "HEART REFILLED!", "10 SECONDS TO DEADLINE!"
 };
@@ -57,24 +57,25 @@ static void notice(enum Notice n, int ticks) {
     g.notice = n;
     g.notice_age = ticks;
 }
-static void burst(int x, int y, int kind, int n) {
+static void burst(int x, int y, int z, int kind, int n) {
     for (int i=0; i<SPARKS && n; i++) {
         Particle *p = &g.fx[i];
         if (p->life) continue;
-        *p = (Particle){x*F,y*F,14+rnd(18),rnd(81)-40,-rnd(55)-8,kind};
+        *p = (Particle){x*F,y*F,z*F,16+rnd(18),rnd(337)-168,34+rnd(191),rnd(241)-120,kind};
         --n;
     }
 }
 
-static void award(int amount, int x, int y) {
+static void award(int amount, int x, int y, int z) {
     int idx=0;
     for (int i=1; i<6; i++)
         if (g.points[i].life < g.points[idx].life) idx=i;
-    g.points[idx]=(Points){clamp(x,23,297),clamp(y,62,198),48,amount};
+    g.points[idx]=(Points){x,y,z,48,amount};
     g.score=clamp(g.score+amount,0,SCORE_MAX);
 }
 
 static void remember(void) {
+    if (g.demo) return;
     g.record = g.score > g.best;
     if (g.record) g.best = g.score;
 }
@@ -91,7 +92,7 @@ static void reset(int level, int score, int endless) {
     g.seed=0x74756974 + 87*level;
     g.time=routes[level].duration*60;
     g.health=HEARTS;
-    g.x=88*F; g.y=91*F;
+    g.x=0; g.y=360*F;
     g.next_rider=5;
     g.next_foe=level==0 && !endless ? 410 : 205;
     g.folder.delay=20;
@@ -153,52 +154,67 @@ static void showdown(void) {
     memset(g.foes,0,sizeof(g.foes));
     memset(g.drops,0,sizeof(g.drops));
     memset(g.bike,0,sizeof(g.bike));
-    g.bike[0]=(Rider){370*F,LANE_NEAR,0,BOSS_KIND,0,0,0,++g.serial};
+    g.bike[0]=(Rider){.x=274*F,.z=2460*F,.kind=BOSS_KIND,.id=++g.serial};
     screen(FLIGHT);
     music(PURSUIT);
     sound(STING);
 }
 
-/* Entries outside the left edge are deactivated by clearing their id,
- * so a projectile can never lock on to a new rider reusing the same slot. */
+/* The road moves towards the camera. Speeds are distances per sixtieth of a
+ * second. A serial number keeps a shot tied to one bike across slot reuse. */
 static void cyclists(void) {
     if (!g.boss && --g.next_rider<=0) {
-        for (int i=0; i<RIDERS; ++i) {
+        for (int i=0;i<RIDERS;i++) {
             Rider *r=&g.bike[i];
             if (r->id) continue;
-            int k = g.serial==0 ? 0 : (g.serial + rnd(3))%4;
-            int speed = 20 + g.level*3 + rnd(5);
-            int y = g.serial&1 ? LANE_NEAR : LANE_FAR;
-            *r=(Rider){350*F,y,speed,k,0,0,rnd(10),++g.serial};
-            g.next_rider=115 - 14*g.level + rnd(42);
+            int side=g.serial&1 ? 1:-1;
+            int speed=(11+g.level*2+rnd(3))*F;
+            int vx=(3+rnd(3))*F;
+            int k=g.serial ? (g.serial+rnd(3))%4 : 0;
+            *r=(Rider){.x=side*184*F,.z=(g.serial?2630:2150)*F,
+                       .vx=-side*vx,.speed=speed,.kind=k,
+                       .quip=rnd(10),.id=++g.serial,.yaw=-side*31};
+            g.next_rider=107-12*g.level+rnd(33);
             break;
         }
     }
-    for (int i=0; i<RIDERS; ++i) {
+    for (int i=0;i<RIDERS;i++) {
         Rider *r=&g.bike[i];
         if (!r->id) continue;
         r->age++;
         if (r->hit) r->hit++;
-        if (r->kind == BOSS_KIND) {
-            int speed = 46+4*(BOSS_HP-g.mayor_hp);
-            int goal = (156+wave(g.stage_time+66,250,112))*F;
-            r->x+=clamp(goal-r->x,-speed,speed);
+        if (r->kind==BOSS_KIND) {
+            int speed=F*(7+BOSS_HP-g.mayor_hp);
+            int goal=wave(g.stage_time+51,225,285)*F;
+            r->vx=clamp(goal-r->x,-speed,speed);
             if (r->hit>=UMBRELLA_DOWN) r->hit=0;
-        } else {
-            r->x-=r->speed+(r->hit ? 8:0);
-            if (r->x<-34*F) r->id=0;
+            /* After a splat he slows down and comes into close view under
+             * the umbrella. Give him room to accelerate before it closes. */
+            int close=r->hit && r->hit<UMBRELLA_DOWN-23;
+            int ahead=(close?710:975)+wave(g.stage_time,149,42);
+            r->speed=clamp(r->z-ahead*F,-16*F,21*F);
+        } else if (r->hit) {
+            r->vx=r->vx*15/16;
+            r->speed=(r->hit<44?5:18)*F;
+        } else if (distance(r->x,0)>=196*F) {
+            r->vx=-r->vx;
         }
+        r->x+=r->vx;
+        r->z-=r->speed;
+        int target=clamp(r->vx*3/5,-37,37);
+        r->yaw+=clamp(target-r->yaw,-4,4);
+        if (r->z<330*F) r->id=0;
     }
 }
 
 static void player(unsigned pad) {
-    int horizontal = !!(pad&PAD_RIGHT) - !!(pad&PAD_LEFT);
-    int vertical = !!(pad&PAD_DOWN) - !!(pad&PAD_UP);
-    int speed = horizontal && vertical ? 32 : 43;
-    g.vx += clamp(horizontal*speed-g.vx,-8,8);
-    g.vy += clamp(vertical*speed-g.vy,-8,8);
-    g.x=clamp(g.x+g.vx,26*F,293*F);
-    g.y=clamp(g.y+g.vy,HIGH_FLIGHT*F,LOW_FLIGHT*F);
+    int horizontal=!!(pad&PAD_RIGHT)-!!(pad&PAD_LEFT);
+    int vertical=!!(pad&PAD_UP)-!!(pad&PAD_DOWN);
+    int diagonal=horizontal && vertical;
+    g.vx+=clamp(horizontal*(diagonal?150:182)-g.vx,-31,31);
+    g.vy+=clamp(vertical*(diagonal?85:101)-g.vy,-20,20);
+    g.x=clamp(g.x+g.vx,-MAX_X*F,MAX_X*F);
+    g.y=clamp(g.y+g.vy,LOW_FLIGHT*F,HIGH_FLIGHT*F);
     if (g.invincible) g.invincible--;
     if (g.kick) g.kick--;
     if (g.shake) g.shake--;
@@ -209,66 +225,64 @@ static void player(unsigned pad) {
 
 static void hazard(void) {
     if (--g.next_foe<=0) {
-        for (int i=0; i<FOES; ++i) {
+        for (int i=0;i<FOES;i++) {
             Foe *f=&g.foes[i];
             if (f->age) continue;
-            int base = 56+rnd(73);
-            int is_gull = (g.level || g.endless) && rnd(3)==1;
-            if (is_gull) base=clamp(g.y/F,53,136);
-            *f=(Foe){405*F,base*F,base,25+5*g.level+(is_gull?14:0),is_gull,1,0};
-            g.next_foe=210-43*g.level+rnd(60);
+            int is_gull=(g.level || g.endless) && rnd(3)==1;
+            int base=clamp(g.y/F+36-rnd(73),LOW_FLIGHT,HIGH_FLIGHT);
+            int x=clamp(g.x/F+63-rnd(127),-358,358);
+            *f=(Foe){x*F,base*F,2870*F,base,(18+3*g.level+(is_gull?6:0))*F,is_gull,1,0};
+            g.next_foe=209-40*g.level+rnd(65);
             if (g.endless) g.next_foe=clamp(145-g.tick/150,68,145)+rnd(60);
-            if (g.boss) g.next_foe=99+rnd(52);
+            if (g.boss) g.next_foe=109+rnd(52);
             sound(ALARM);
             break;
         }
     }
-    for (int i=0; i<FOES; ++i) {
+    for (int i=0;i<FOES;i++) {
         Foe *f=&g.foes[i];
         if (!f->age) continue;
         f->age++;
-        f->x-=f->speed;
+        f->z-=f->speed;
         if (f->hit) {
-            f->y+=f->hit++*3;
+            f->y-=f->hit++*11;
         } else {
-            f->y=(f->base+wave(f->age,115,f->kind?4:12))*F;
-            if (!g.invincible && distance(f->x,g.x)<23*F && distance(f->y,g.y)<15*F) {
+            f->y=(f->base+wave(f->age,115,f->kind?15:34))*F;
+            if (!g.invincible && distance(f->x,g.x)<105*F &&
+                distance(f->y,g.y)<68*F && distance(f->z,BIRD_Z*F)<85*F) {
                 f->hit=1;
                 --g.health;
                 g.invincible=114;
                 g.shake=12;
                 g.chain=g.combo=0;
                 notice(HIT,72);
-                burst(g.x/F,g.y/F,FEATHER,15);
+                burst(g.x/F,g.y/F,BIRD_Z,FEATHER,15);
                 sound(YELP);
             }
         }
-        if (f->x<-24*F || f->y>254*F) f->age=0;
+        if (f->z<190*F || f->y<10*F) f->age=0;
     }
 }
 
-static void pickup(Pickup *p, int bread) {
+static void pickup(Pickup *p,int bread) {
     if (!bread && (g.carrying || g.parcel.age || g.boss ||
                    (!g.endless && g.leaks>=routes[g.level].files))) return;
     if (p->delay && --p->delay) return;
     if (!p->age) {
-        p->x=342*F;
-        if (bread) p->y=(57+rnd(74))*F;
-        else {
-            /* Start at the bird's height for the tutorial. After that, put
-             * each scoop in a different band so the player has to fly. */
-            int lane=(g.level+g.leaks)&1;
-            p->y=(!g.level && !g.leaks ? 90 : (lane?57:128)+rnd(6))*F;
-            g.file_count++;
-        }
+        int tutorial=!bread && !g.level && !g.leaks;
+        int lane=(g.level+g.leaks+1)&1;
+        p->x=(tutorial ? -222 : bread ? rnd(641)-320 : (lane?-1:1)*(204+rnd(111)))*F;
+        p->y=(tutorial ? 409 : bread ? 277+rnd(187) : (lane?467:269))*F;
+        p->z=(tutorial?2310:2700)*F;
+        if (!bread) g.file_count++;
     }
     ++p->age;
-    p->x -= (bread ? 28:24) + g.level*2;
-    int y=p->y+wave(p->age,105,6*F);
-    int dx=distance(g.x,p->x), dy=distance(g.y,y);
-    if (dx<26*F && dy<21*F) {
-        burst(p->x/F,y/F,bread?HEART_DUST:GOLD_DUST,10);
-        award(bread ? 150:100,p->x/F,y/F-17);
+    p->z-=(road_speed()-(bread?1:3))*F;
+    int y=pickup_height(p);
+    if (distance(g.x,p->x)<115*F && distance(g.y,y)<80*F &&
+        distance(p->z,BIRD_Z*F)<121*F) {
+        burst(p->x/F,y/F,p->z/F,bread?HEART_DUST:GOLD_DUST,11);
+        award(bread?150:100,p->x/F,y/F+45,p->z/F);
         if (bread) {
             g.rush=300;
             notice(g.health<HEARTS ? SAVED:BREAD_BUFF,95);
@@ -276,98 +290,101 @@ static void pickup(Pickup *p, int bread) {
             sound(CRUNCH);
         } else {
             g.carrying=1;
-            g.van.delay=35;
+            g.van.delay=26;
             g.notice_age=0;
             sound(PAPER_RUSTLE);
         }
         p->age=0;
-        p->delay=bread?730:85;
-    } else if (p->x< -18*F) {
+        p->delay=bread?710:73;
+    } else if (p->z<365*F) {
         p->age=0;
-        p->delay=bread?485:30;
+        p->delay=bread?472:30;
     }
 }
 
-static void news_van(unsigned pad, unsigned pressed) {
+static void news_van(unsigned pad,unsigned pressed) {
     if (g.boss) return;
     PressVan *v=&g.van;
     Parcel *p=&g.parcel;
     if (!v->age && g.carrying && --v->delay<=0) {
-        *v=(PressVan){373*F,0,1,0};
+        int side=g.folder.x<0?1:-1;
+        *v=(PressVan){side*343*F,2790*F,0,1,0};
         sound(WHISTLE);
     }
     if (v->age) {
         ++v->age;
-        if (v->age>248 && !p->age) v->leaving=1;
-        v->x -= v->leaving ? 43 : v->x > 224*F ? 32 : 13;
-        if (v->x < -54*F) {
+        if (v->age>304 && !p->age) v->leaving=1;
+        if (v->leaving) v->z+=34*F;
+        else v->z-=clamp(v->z-1020*F,0,22*F);
+        if (v->z>3580*F) {
             v->age=0;
-            v->delay=65;
+            v->delay=53;
         }
     }
-    g.van_near = g.carrying && v->age && !v->leaving && v->x<322*F && v->x>15*F &&
-                 distance(g.x,v->x)<=MAGNET*F;
+    g.van_near=g.carrying && v->age && !v->leaving && v->z<1530*F &&
+               distance(g.x,v->x)<=MAGNET*F;
     if ((pad&PAD_CIRCLE) && g.van_near) {
         g.carrying=g.van_near=0;
-        v->leaving=0;
         g.notice_age=0;
-        *p = (Parcel){g.x,g.y,1,g.x,g.y};
+        *p=(Parcel){g.x,g.y,BIRD_Z*F,1,g.x,g.y};
         sound(FLUSH);
     } else if ((pressed&PAD_CIRCLE) && !p->age && (g.endless || g.leaks<routes[g.level].files)) {
         notice(!g.carrying ? FIND_FILE : v->age&&!v->leaving ? GET_CLOSER : NO_VAN,67);
     }
     if (!p->age) return;
     int t=p->age++;
-    p->x = p->start_x+(v->x-14*F-p->start_x)*t/26;
-    p->y = p->start_y+(153*F-p->start_y)*t/26 - t*(26-t)*2;
-    if (t>=26) {
+    p->x=p->start_x+(v->x-p->start_x)*t/32;
+    p->y=p->start_y+(190*F-p->start_y)*t/32+t*(32-t)*7;
+    p->z=BIRD_Z*F+(v->z-BIRD_Z*F)*t/32;
+    if (t>=32) {
         g.news=g.endless ? 9+g.leaks%6 : (g.level==0?0:g.level==1?2:5)+g.leaks;
-        g.news_age=205;
+        g.news_age=186;
         g.leaks++;
         v->leaving=1;
         p->age=0;
-        award(1000,v->x/F,144);
-        burst(p->x/F,153,GOLD_DUST,21);
+        award(1000,v->x/F,255,v->z/F);
+        burst(p->x/F,196,p->z/F,GOLD_DUST,21);
         sound(CASH);
     }
 }
 
-static void tag(Rider *r, int perfect) {
+static void tag(Rider *r,int perfect) {
     r->hit=1;
     g.combo=240;
     g.chain=clamp(g.chain+1,1,5);
     if (r->kind==BOSS_KIND) g.mayor_hp--;
     else g.splats++;
-    int x=r->x/F+6, y=r->y-51;
-    burst(x,y,MILK,16);
+    int x=r->x/F,y=RIDER_HEIGHT+10,z=r->z/F;
+    burst(x,y,z,MILK,16);
     if (perfect) {
-        burst(x,y,GOLD_DUST,11);
+        burst(x,y,z,GOLD_DUST,11);
         sound(DING);
     }
-    award((r->kind==BOSS_KIND?500:100)*g.chain+(perfect?250:0),x+16,y-29);
+    /* Keep the score beside the rider and the speech balloon above. */
+    int side=r->x>g.x*7/16 ? -1:1;
+    award((r->kind==BOSS_KIND?500:100)*g.chain+(perfect?250:0),x+side*195,y-28,z);
     g.shake=5;
     sound(PLOP);
 }
 
-static void fire(unsigned pad, unsigned pressed) {
+static void fire(unsigned pad,unsigned pressed) {
     g.focus=-1;
     int best=1000;
-    /* Show a cue at the same instant that assist engages. A little lead
-     * compensates for the time between releasing and reaching helmet height. */
     for (int i=0;i<RIDERS;i++) {
-        Rider *r = &g.bike[i];
-        if (!r->id || r->hit || r->x>311*F || r->x<0) continue;
-        int d=distance(g.x/F, r->x/F+6-(r->kind==BOSS_KIND?0:13));
-        if (d<best && d<29) { g.focus=i; best=d; }
+        Rider *r=&g.bike[i];
+        if (!r->id || r->hit || r->z>1430*F || r->z<795*F) continue;
+        int dx=distance(g.x,r->x)/F;
+        int cost=dx+distance(1110,r->z/F)/6;
+        if (dx<132 && cost<best) { g.focus=i; best=cost; }
     }
     if (!(pad&PAD_CROSS) || g.reload) return;
     for (int i=0;i<DROPS;i++) {
         Dropping *d=&g.drops[i];
         if (d->age) continue;
-        *d=(Dropping){g.x-5*F,g.y+9*F,0,31,
-                      g.focus<0?0:g.bike[g.focus].id,1,0,
-                      best<=9 && (pressed&PAD_CROSS)};
-        g.reload=g.rush ? 10:28;
+        Rider *r=g.focus<0 ? NULL : &g.bike[g.focus];
+        *d=(Dropping){g.x,g.y-25*F,(BIRD_Z-42)*F,g.vx/3,F,10*F,
+                      r?r->id:0,1,0,r && perfect_aim(r) && (pressed&PAD_CROSS)};
+        g.reload=g.rush?10:26;
         g.kick=9;
         sound(FLUSH);
         break;
@@ -375,34 +392,36 @@ static void fire(unsigned pad, unsigned pressed) {
 }
 
 static void falling(void) {
+    const int head=RIDER_HEIGHT*F;
     for (int i=0;i<DROPS;i++) {
         Dropping *d=&g.drops[i];
         if (!d->age) continue;
         d->age++;
         if (d->stain) {
-            d->x-=36+g.level*3;
-            if (++d->stain>60 || d->x<-20*F) d->age=0;
+            d->z-=road_speed()*F;
+            if (++d->stain>60 || d->z<240*F) d->age=0;
             continue;
         }
-        d->vy += 5;
-        d->y += d->vy;
+        /* Cap the tracking correction so a miss is still possible. At the
+         * last step the remaining gap is closed in a single tick. */
+        d->vy-=12;
         for (int j=0;j<RIDERS;j++) {
             Rider *r=&g.bike[j];
-            if (!r->id || r->hit) continue;
-            int head=(r->y-48)*F;
-            if (r->id==d->target_id) {
-                int gap = (r->x+6*F)-d->x;
-                int eta = clamp((head-d->y)/(d->vy+15),1,26);
-                d->vx=clamp(gap/eta-r->speed,-5*F,5*F);
-            }
+            if (!r->id || r->hit || r->id!=d->target_id) continue;
+            int eta=clamp((d->y-head)/(-d->vy+55),1,28);
+            d->vx=clamp((r->x-d->x)/eta+r->vx,-20*F,20*F);
+            d->vz=clamp((r->z-d->z)/eta-r->speed,-18*F,59*F);
         }
         d->x+=d->vx;
+        d->y+=d->vy;
+        d->z+=d->vz;
         for (int j=0;j<FOES;j++) {
             Foe *f=&g.foes[j];
             if (!f->age || f->hit) continue;
-            if (distance(d->x,f->x)<17*F && distance(d->y,f->y)<12*F) {
-                burst(f->x/F,f->y/F,SPARKS_FX,12);
-                award(250,f->x/F,f->y/F-10);
+            if (distance(d->x,f->x)<67*F && distance(d->y,f->y)<43*F &&
+                distance(d->z,f->z)<62*F) {
+                burst(f->x/F,f->y/F,f->z/F,SPARKS_FX,12);
+                award(250,f->x/F,f->y/F+38,f->z/F);
                 f->hit=1;
                 d->age=0;
                 sound(DING);
@@ -413,20 +432,22 @@ static void falling(void) {
             Rider *r=&g.bike[j];
             if (!r->id) continue;
             if (r->kind==BOSS_KIND && r->hit>=UMBRELLA_UP &&
-                distance(d->x,r->x+6*F)<29*F && d->y>=(r->y-78)*F && d->y<(r->y-49)*F) {
-                burst(d->x/F,r->y-78,MILK,8);
+                distance(d->x,r->x)<101*F && distance(d->z,r->z)<105*F &&
+                distance(d->y,220*F)<22*F) {
+                burst(d->x/F,220,d->z/F,MILK,8);
                 d->age=0;
                 sound(DING);
             }
-            if (r->hit || r->x<0 || r->x>311*F) continue;
-            if (distance(d->x,r->x+6*F)<16*F && distance(d->y,(r->y-48)*F)<9*F) {
+            if (r->hit) continue;
+            if (distance(d->x,r->x)<48*F && distance(d->z,r->z)<77*F &&
+                distance(d->y,head)<31*F) {
                 tag(r,d->perfect && r->id==d->target_id);
                 d->age=0;
             }
         }
-        if (d->age && d->y>ROAD_MARK*F) {
+        if (d->age && d->y<=4*F) {
             d->stain=1;
-            burst(d->x/F,ROAD_MARK,MILK,4);
+            burst(d->x/F,4,d->z/F,MILK,4);
         }
     }
 }
@@ -437,13 +458,15 @@ static void effects(void) {
         if (!p->life) continue;
         p->x+=p->vx;
         p->y+=p->vy;
-        p->vy+=3;
+        p->z+=p->vz;
+        p->vy-=11;
         p->life--;
+        if (p->z<140*F || p->y<0) p->life=0;
     }
     for (int i=0;i<6;i++) if (g.points[i].life) {
         Points *p=&g.points[i];
         --p->life;
-        p->y-=p->life&1;
+        p->y+=2;
     }
     if (g.notice_age) g.notice_age--;
     if (g.news_age) g.news_age--;
@@ -476,7 +499,7 @@ static void finish(unsigned confirm) {
             if (!r->id) continue;
             r->age++;
             if (r->hit) r->hit++;
-            if (r->x>25*F) r->x-=r->speed/2;
+            if (r->z>590*F) r->z-=2*F;
         }
     }
 }
@@ -509,6 +532,47 @@ static void run(unsigned pad, unsigned pressed) {
     else if (!g.endless && !g.time) result(0);
 }
 
+/* Run a hands-off sample on the same streets with ordinary controller input.
+ * Never copy its score into the player's high score. */
+static unsigned demo_pad(void) {
+    int x=0,y=363;
+    if (g.carrying) {
+        if (g.van.age) x=g.van.x/F;
+    } else if (g.folder.age) {
+        x=g.folder.x/F;
+        y=g.folder.y/F;
+    } else {
+        for (int i=0;i<RIDERS;i++) {
+            Rider *r=&g.bike[i];
+            if (r->id && !r->hit && r->z>=800*F && r->z<=1940*F) {
+                x=(r->x+3*r->vx)/F;
+                break;
+            }
+        }
+    }
+    for (int i=0;i<FOES;i++) {
+        Foe *f=&g.foes[i];
+        if (f->age && !f->hit && f->z<1440*F && f->z>506*F &&
+            distance(f->x,g.x)<174*F && distance(f->y/F,y)<102)
+            y=f->y>369*F ? 253:483;
+    }
+    unsigned pad=PAD_CROSS|PAD_CIRCLE;
+    int dx=x*F-g.x-2*g.vx,dy=y*F-g.y-2*g.vy;
+    if (distance(dx,0)>21*F) pad|=dx<0 ? PAD_LEFT:PAD_RIGHT;
+    if (distance(dy,0)>12*F) pad|=dy<0 ? PAD_DOWN:PAD_UP;
+    return pad;
+}
+
+static void demo(void) {
+    static int route;
+    reset(route,0,0);
+    scene_load(route);
+    music(DAY+route);
+    route=(route+1)%ROUTES;
+    g.demo=1;
+    screen(FLIGHT);
+}
+
 static void pause_menu(unsigned pressed) {
     if (pressed & (PAD_CIRCLE|PAD_START)) {
         screen(FLIGHT);
@@ -534,6 +598,16 @@ static void pause_menu(unsigned pressed) {
 void game_step(unsigned pad, unsigned pressed) {
     ++g.age;
     int confirm = pressed&(PAD_START|PAD_CROSS);
+    if (g.demo) {
+        if (confirm) enter_route(0,0,0);
+        else if (pressed&(PAD_CIRCLE|PAD_SELECT|PAD_TRIANGLE)) {
+            home();
+            g.from=TITLE;
+            screen(GUIDE);
+        } else if (g.age>=602 || g.screen!=FLIGHT) home();
+        else run(demo_pad(),0);
+        return;
+    }
     switch (g.screen) {
         case TITLE:
             if (confirm) enter_route(0,0,0);
@@ -541,7 +615,7 @@ void game_step(unsigned pad, unsigned pressed) {
                 g.from=TITLE;
                 screen(GUIDE);
                 sound(BUTTON);
-            }
+            } else if (g.age>=720) demo();
             break;
         case INTRO:
             if (g.age>=108 || confirm) screen(FLIGHT);

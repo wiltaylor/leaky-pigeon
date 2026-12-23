@@ -15,11 +15,15 @@ game_test = PCSX.Events.createEventListener('GPU::Vsync', function()
     if frame == 1120 then capture("title")
     elseif frame == 1135 then controller.setOverride(button.START)
     elseif frame == 1146 then controller.clearOverride(button.START)
+    elseif frame == 1299 then controller.setOverride(button.LEFT)
+    elseif frame == 1320 then controller.clearOverride(button.LEFT)
     elseif frame == 1335 then
         capture("street")
         controller.setOverride(button.CROSS)
         controller.setOverride(button.CIRCLE)
-    elseif frame == 1680 then
+    elseif frame == 1411 then controller.setOverride(button.RIGHT)
+    elseif frame == 1463 then controller.clearOverride(button.RIGHT)
+    elseif frame == 1613 then
         capture("leak")
         PCSX.quit(0)
     end

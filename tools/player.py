@@ -19,7 +19,7 @@ for f in ["fonts/Barlow.woff2","fonts/BarlowCondensed.woff2"]:
     css = css.replace(f"url({f})",f"url({url(f, 'font/woff2')})")
 css = css.replace("url(symbols.svg)",f"url({url('symbols.svg','image/svg+xml')})")
 html = read("index.html").replace('pigeon.png',url("pigeon.png","image/png"))
-html = html.replace('<link rel="stylesheet" href="player.css">',f"<style>{css}</style>")
+html = html.replace('<link rel="stylesheet" href="player.css?v=2">',f"<style>{css}</style>")
 html = html.replace('href="emu/COPYING.txt" target="_blank" rel="noopener"',
                     'href="'+url("emu/COPYING.txt","text/plain")+'" download="COPYING.txt"')
 html = html.replace('href="emu/source.tar.gz" download', 'id="source" href="#" download="source.tar.gz"')
@@ -44,7 +44,8 @@ code += re.sub(r'^import .+?;','',read("player.mjs"),flags=re.M)
 assert "</script" not in code.lower()
 bundles = [("iso","LeakyPigeon.iso"),("wasm","emu/psx.wasm"),("source","emu/source.tar.gz")]
 embedded="".join(f'<script id="{key}-bytes" type="application/octet-stream">{b64(file)}</script>\n' for key,file in bundles)
-html = html.replace('<script type="module" src="player.mjs"></script>',
+html = html.replace('<script type="module" src="player.mjs?v=2"></script>',
                     embedded+f'<script type="module">{code}</script>')
+assert "iso-bytes" in html and "player.css?" not in html and "player.mjs?" not in html
 (out/"LeakyPigeon.html").write_text(html)
 pack(out/"LeakyPigeon-web.zip",[(f.relative_to(web),f) for f in web.rglob("*") if f.is_file()])

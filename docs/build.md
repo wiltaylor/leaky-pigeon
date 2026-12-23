@@ -1,4 +1,4 @@
-# Building Leaky Pigeon
+# Building Leaky Pigeon 3D
 
 ## Play without building
 
@@ -17,12 +17,17 @@ make release
 The script verifies the Linux PSn00bSDK archive and puts the SDK and Python environment in `.tools/`. To use an existing SDK set the environment variable `SDK` to the directory containing `lib/libpsn00b/cmake/sdk.cmake`. The browser test uses `CHROME`, then the Chrome installation at `/opt/google/chrome/chrome`, then Playwright Chromium. The script downloads Chromium locally if needed.
 
 * `src/main.c` polls port 1 and runs the game once per NTSC field.
-* `src/game.c` handles the flight physics, pickups, deliveries, collisions, combo scoring, deadlines and boss. `src/scene.c`, `src/ui.c` and `src/gpu.c` draw the game with GPU command lists and double buffering.
+* `src/game.c` simulates movement and collisions in sixteenths of a centimetre in a coordinate system moving with the bird. It also handles pickups, deliveries, scoring, deadlines, the mayor and the idle demo.
+* `tools/models.py` builds indexed polygon meshes, fixed-point sine tables and the eight pedal positions. `src/models.c` transforms vertices in triples on the PlayStation GTE. `src/scene.c` positions the camera and controls the articulated wings and head. `src/traffic.c` draws vehicles, pickups, hazards and shadows.
+* `src/city.c` projects the curved road, storefronts, palms and buildings. The engine divides nearby textured surfaces into smaller polygons to limit affine distortion.
+* `src/gpu.c` sorts the models into 1,536 depth buckets, combines them with the backdrop and HUD, and double-buffers the GPU command lists. `src/cues.c` projects the aiming and steering markers, and `src/ui.c` draws the menus and newspapers.
 * `tools/cast.py`, `tools/streets.py`, `tools/lettering.py`, `tools/title.py` and `tools/skies.py` compile the artwork into the texture banks in `build/art`.
 * `tools/audio.py` synthesizes the instruments and effects and encodes them as ADPCM. `src/sound.c` sequences the music across 12 SPU voices and reserves another 12 for effects.
 * `CMakeLists.txt` links the assets into the executable. The SDK invokes mkpsxiso with `disc/iso.xml` to create a Mode 2 BIN and CUE in `build/psx/`.
 * `tools/disc.py` exports a 2048-byte-per-sector ISO from the data track. The copy in `web/` is used for both emulation and downloading.
 * `tools/player.py` bundles the WebAssembly core, the ISO, the player and the emulator source into a single offline HTML file. `make source` also creates the project source ZIP. All release downloads and their SHA-256 checksums are written to `release/`.
+
+Use `make trial` to write `build/trial.iso` while keeping the current web player and release ISO intact. Run `make disc` to export the normal copies again.
 
 The build stages the three disc files under `build/psx/track/` with the release timestamps. A fresh checkout with the same toolchain and inputs can reproduce the published ISO and raw disc byte for byte.
 
@@ -48,7 +53,7 @@ make test
 
 The host-side rule tests link `src/game.c` with stubbed graphics and sound. To add sanitizers, run `make -B rules SANITIZE=-fsanitize=address,undefined`. The disc tests parse the ISO, read the boot file and check the EXE entry point and load bounds. They also compare all sector payloads and packaged downloads.
 
-The campaign runner boots the ISO in native PCSX ReARMed. It observes the emulated RAM through the linker map to steer using only controller input. It records the inputs in `build/campaign/run.json` and captures screens, including all three front pages. The WebAssembly test replays those same inputs in Chromium and compares the images. The player test separately exercises real-time input, audio, touch, fullscreen, restart, disc download and offline operation.
+The campaign runner boots the ISO in native PCSX ReARMed. It observes the emulated RAM through the linker map to steer using only controller input. It records the inputs in `build/campaign/run.json` and captures screens, including all three front pages. It reports model triangles, field timing and GPU command list usage, and checks for overflows. The WebAssembly test replays those same inputs in Chromium and compares the images. The player test separately exercises real-time input, audio, touch, fullscreen, restart, disc download and offline operation.
 
 Optional compatibility checks are available.
 

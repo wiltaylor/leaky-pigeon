@@ -3,6 +3,7 @@
 
 #define SCREEN_W 320
 #define SCREEN_H 240
+#define LIST_BYTES 65536
 #define WHITE   0xfff9df
 #define INK     0x13122e
 #define YELLOW  0xffdf30
@@ -34,3 +35,10 @@ void text(int x, int y, const char *s, int color, enum Font face);
 void center(int x, int y, const char *s, int color, enum Font face);
 void headline(int x, int y, const char *s, int color);
 void sparkle(int x, int y, int size, int color);
+
+/* Depth zero writes immediately, e.g. the road underneath the sorted scene. */
+void geometry_end(void);
+void face3(int z, uint32_t a, uint32_t b, uint32_t c, uint32_t rgb);
+void face4(int z, uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint32_t rgb);
+void mapping(int z, uint32_t a, uint32_t b, uint32_t c, uint32_t d,
+             int page, int u, int v, int w, int h, int tint);

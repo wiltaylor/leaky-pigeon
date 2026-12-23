@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#121319">
-  <title>Leaky Pigeon · PlayStation</title>
-  <meta name="description" content="Steal secrets, leak them to the press, and poop on cyclists. Play a new PlayStation homebrew game in your browser or download the PSX disc image.">
+  <title>Leaky Pigeon 3D · PlayStation</title>
+  <meta name="description" content="Fly a pigeon through three 3D city streets, leak secrets to the press and poop on cyclists. Play in a PS1 emulator in your browser or download the disc ISO.">
   <link rel="icon" type="image/png" href="pigeon.png">
-  <link rel="stylesheet" href="player.css">
+  <link rel="stylesheet" href="player.css?v=2">
 </head>
 <body>
   <svg class="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -26,14 +26,14 @@
   </svg>
   <main class="player" id="player">
     <header class="mast">
-      <h1><img src="pigeon.png" alt="">Leaky <span>Pigeon</span></h1>
-      <a class="download" id="download" download="LeakyPigeon.iso" href="LeakyPigeon.iso">
+      <h1><img src="pigeon.png" alt="">Leaky <span>Pigeon</span> <b>3D</b></h1>
+      <a class="download" id="download" download="LeakyPigeon.iso" href="LeakyPigeon.iso?v=2">
         <svg aria-hidden="true"><use href="#disc"/></svg>Download ISO
       </a>
     </header>
     <section class="machine" aria-label="PlayStation emulator">
       <div class="bezel">
-        <canvas id="screen" width="320" height="240" tabindex="0" role="button" aria-label="Leaky Pigeon. Press Enter or tap to start or pause." aria-describedby="keyboard"></canvas>
+        <canvas id="screen" width="320" height="240" tabindex="0" role="button" aria-label="Leaky Pigeon 3D. Press Enter or tap to start or pause." aria-describedby="keyboard"></canvas>
         <div class="loading" id="loading" role="status">
           <svg aria-hidden="true"><use href="#disc"/></svg><span id="message">Reading disc…</span>
           <button id="retry" hidden>Try again</button>
@@ -45,7 +45,7 @@
         </div>
         <div class="vents" aria-hidden="true"></div>
         <nav class="utilities" aria-label="Emulator controls">
-          <a id="disc-link" title="Download ISO" aria-label="Download ISO" download="LeakyPigeon.iso" href="LeakyPigeon.iso">
+          <a id="disc-link" title="Download ISO" aria-label="Download ISO" download="LeakyPigeon.iso" href="LeakyPigeon.iso?v=2">
             <svg><use href="#disc"/></svg>
           </a>
           <button id="controls" title="How to play (H)" aria-label="How to play">
@@ -87,8 +87,9 @@
       <div class="modal">
         <button class="close" aria-label="Close"><svg><use href="#close"/></svg></button>
         <h2 id="how">How to play</h2>
-        <p>Fly into yellow files. Hold Leak above the <strong>PRESS</strong> van to break a story. Hold Poop to splat cyclists, or tap when the helmet brackets turn green for 250 extra points.</p>
-        <p>Hit both quotas before the deadline. Dodge gulls and drones. Toast restores a heart and gives you rapid fire.</p>
+        <p>Steer left or right and use up or down to climb or dive. Follow the yellow arrows until the brackets around a file turn green. Fly through it, then move into the <strong>PRESS</strong> van’s lane and hold Leak.</p>
+        <p>Line up with a cyclist. Hold Poop for repeat shots or tap when the helmet brackets turn green for a 250-point bonus. Meet both quotas before time runs out.</p>
+        <p>Dodge gulls and drones. Toast restores a heart and gives you five seconds of rapid fire.</p>
         <table>
           <thead><tr><th>Action</th><th>Keyboard</th><th>Controller</th></tr></thead>
           <tbody>
@@ -98,7 +99,7 @@
             <tr><td>Start / Pause</td><td>Enter</td><td>Start</td></tr>
           </tbody>
         </table>
-        <p class="credits">PlayStation homebrew running in PCSX ReARMed.
+        <p class="credits">PS1 homebrew running in PCSX ReARMed.
           <a href="emu/COPYING.txt" target="_blank" rel="noopener">GPL v2</a> · <a href="emu/source.tar.gz" download>Emulator source</a>
         </p>
         <button class="primary close">Got it</button>
@@ -115,6 +116,6 @@
       </div>
     </dialog>
   </main>
-  <script type="module" src="player.mjs"></script>
+  <script type="module" src="player.mjs?v=2"></script>
 </body>
 </html>

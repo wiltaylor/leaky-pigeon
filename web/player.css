@@ -107,6 +107,24 @@ h1 img {
   filter: drop-shadow(0 3px 0 #07071188);
 }
 h1 span { color: var(--yellow); }
+h1 b {
+  display: block;
+  color: #ffdf42;
+  font-size: .67em;
+  margin-left: .09em;
+  line-height: 1;
+  padding: .04em .21em .07em .14em;
+  letter-spacing: .02em;
+  border: .09em solid #ff6a3d;
+  border-radius: .23em;
+  background: #281c35;
+  text-shadow: 0 .065em #d75519;
+  box-shadow: 0 .1em #0e0a15;
+  transform: rotate(-7deg);
+}
+@media (max-width: 357px) {
+  h1 b { font-size: .57em; }
+}
 .download {
   padding: 0 16px;
   height: 40px;

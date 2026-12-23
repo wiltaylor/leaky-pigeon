@@ -29,9 +29,9 @@ static void fresh(void) {
 static void input_and_menu(void) {
     fresh();
     hold(150,PAD_LEFT | PAD_UP);
-    assert(g.x==26*F && g.y==HIGH_FLIGHT*F);
+    assert(g.x==-MAX_X*F && g.y==HIGH_FLIGHT*F);
     hold(140,PAD_RIGHT | PAD_DOWN);
-    assert(g.x==293*F && g.y==LOW_FLIGHT*F);
+    assert(g.x==MAX_X*F && g.y==LOW_FLIGHT*F);
     int time=g.time;
     tap(PAD_START);
     hold(140,PAD_START);
@@ -48,11 +48,10 @@ static void input_and_menu(void) {
 }
 
 static void route_results(void) {
-    /* A stationary bird can learn the controls, but must actually fly
-     * for the second file, even with both buttons held all minute. */
+    /* Staying in the centre never earns a delivery. */
     fresh();
     hold(3601,PAD_CROSS|PAD_CIRCLE);
-    assert(g.screen==DEFEAT && g.leaks==1 && g.splats>=4);
+    assert(g.screen==DEFEAT && !g.leaks && g.splats>0);
     fresh();
     g.time=1;
     hold(1,0);
@@ -64,19 +63,19 @@ static void route_results(void) {
     assert(g.screen==INTRO);
     tap(PAD_START);
     g.health=1;
-    g.foes[0]=(Foe){g.x,g.y,g.y/F,0,0,1,0};
+    g.foes[0]=(Foe){g.x,g.y,BIRD_Z*F,g.y/F,0,0,1,0};
     hold(1,0);
     assert(g.screen==DEFEAT && !g.health && g.time);
     fresh();
     g.health=1;
-    g.bread=(Pickup){g.x,g.y,0,1};
+    g.bread=(Pickup){g.x,g.y,BIRD_Z*F,0,1};
     hold(1,0);
     assert(g.health==2 && g.rush==300 && g.score==150);
     g.time=1;
     g.leaks=1;
     g.splats=4;
-    g.van=(PressVan){160*F,0,40,0};
-    g.parcel=(Parcel){0,0,26,0,0};
+    g.van=(PressVan){160*F,1130*F,0,40,0};
+    g.parcel=(Parcel){.age=32};
     hold(1,0);
     assert(g.screen==SCOOP && g.leaks==2 && g.news==1);
     hold(90,0);
@@ -94,20 +93,21 @@ static void van_and_bikes(void) {
     fresh();
     tap(PAD_CIRCLE);
     assert(!g.leaks && !g.parcel.age && g.notice==FIND_FILE);
-    g.folder=(Pickup){g.x,g.y,0,1};
+    g.folder=(Pickup){g.x,g.y,BIRD_Z*F,0,1};
     hold(1,0);
     assert(g.carrying);
-    g.van=(PressVan){220*F,0,1,0};
+    g.van=(PressVan){250*F,1150*F,0,1,0};
     tap(PAD_CIRCLE);
     assert(g.carrying && !g.leaks && !g.van_near);
     g.van.leaving=1;
     g.van.x=g.x;
     hold(1,PAD_CIRCLE);
     assert(g.carrying && !g.leaks && !g.van_near);
-    hold(360,PAD_CIRCLE);
+    hold(245,PAD_LEFT|PAD_CIRCLE);
     assert(!g.carrying && g.leaks==1 && g.news==0);
     fresh();
-    g.bike[0]=(Rider){g.x+7*F,LANE_NEAR,20,0,1,0,1,34};
+    g.next_rider=999;
+    g.bike[0]=(Rider){.x=g.x+7*F,.z=1150*F,.speed=12*F,.id=34};
     tap(PAD_CROSS);
     assert(g.focus==0 && g.drops[0].perfect);
     hold(25,0);
@@ -115,12 +115,48 @@ static void van_and_bikes(void) {
     hold(80,PAD_CROSS);
     assert(g.splats==1);
     fresh();
-    g.foes[1]=(Foe){g.x,g.y,g.y/F,0,1,1,0};
+    g.foes[1]=(Foe){g.x,g.y,BIRD_Z*F,g.y/F,0,1,1,0};
     hold(1,0);
     assert(g.health==2);
     g.foes[2]=g.foes[1]; g.foes[2].hit=0;
     hold(1,0);
     assert(g.health==2);
+}
+
+static void depth_and_alignment(void) {
+    fresh();
+    g.next_rider=999;
+    g.foes[0]=(Foe){g.x,g.y,1400*F,g.y/F,14*F,0,1,0};
+    g.folder=(Pickup){g.x,g.y,1500*F,0,1};
+    hold(20,0);
+    assert(!g.carrying && g.health==HEARTS);
+    hold(46,0);
+    assert(g.carrying && g.health==HEARTS-1);
+    g.van=(PressVan){g.x,2460*F,0,1,0};
+    hold(10,PAD_CIRCLE);
+    assert(!g.van_near && !g.parcel.age);
+    hold(70,PAD_CIRCLE);
+    assert(!g.carrying && g.leaks==1);
+    fresh();
+    g.folder=(Pickup){g.x,HIGH_FLIGHT*F,BIRD_Z*F,0,1};
+    hold(1,0);
+    assert(!g.carrying);
+    g.bike[0]=(Rider){.x=g.x,.z=2310*F,.id=2};
+    tap(PAD_CROSS);
+    assert(g.focus<0 && !g.drops[0].target_id);
+    hold(42,0);
+    assert(!g.splats);
+    for (int height=LOW_FLIGHT;height<=HIGH_FLIGHT;height+=16) {
+        for (int side=-1;side<=1;side+=2) {
+            fresh();
+            g.y=height*F;
+            g.next_rider=999;
+            g.bike[0]=(Rider){.x=g.x+side*48*F,.z=1150*F,.vx=side*4*F,.speed=13*F,.id=12};
+            tap(PAD_CROSS);
+            hold(38,0);
+            assert(g.splats==1 && g.score==350);
+        }
+    }
 }
 
 static void overtime_and_boss(void) {
@@ -132,7 +168,7 @@ static void overtime_and_boss(void) {
     hold(80,0);
     assert(g.boss && g.mayor_hp==3 && g.screen==FLIGHT && g.health==3);
     g.bike[0].hit=UMBRELLA_UP;
-    g.drops[0]=(Dropping){g.bike[0].x,(LANE_NEAR-79)*F,0,20,0,1,0,0};
+    g.drops[0]=(Dropping){.x=g.bike[0].x,.y=220*F,.z=g.bike[0].z,.age=1};
     hold(1,0);
     assert(g.mayor_hp==3 && !g.drops[0].age);
     g.mayor_hp=0;
@@ -142,14 +178,36 @@ static void overtime_and_boss(void) {
     assert(g.screen==FLIGHT && g.endless && loaded==0 && g.score==0);
     g.leaks=3;
     g.score=SCORE_MAX-50;
-    g.van=(PressVan){160*F,0,40,0};
-    g.parcel=(Parcel){0,0,26,0,0};
+    g.van=(PressVan){160*F,1130*F,0,40,0};
+    g.parcel=(Parcel){.age=32};
     hold(1,0);
     assert(g.score==SCORE_MAX && loaded==1 && g.leaks==4);
     g.health=0;
     hold(35,0);
     tap(PAD_START);
     assert(g.endless && loaded==0 && !g.leaks);
+}
+
+static void title_demo(void) {
+    memset(&g,0,sizeof(g));
+    game_init();
+    g.best=37;
+    hold(720,0);
+    assert(g.demo && g.screen==FLIGHT && !loaded);
+    hold(480,0);
+    assert(g.leaks && g.splats && g.score>g.best);
+    hold(140,0);
+    assert(!g.demo && g.screen==TITLE && g.best==37);
+    hold(720,0);
+    assert(g.demo && loaded==1);
+    tap(PAD_CIRCLE);
+    assert(!g.demo && g.screen==GUIDE);
+    tap(PAD_START);
+    assert(g.screen==TITLE);
+    hold(721,0);
+    assert(g.demo && loaded==2);
+    tap(PAD_START);
+    assert(!g.demo && g.screen==INTRO && g.level==0 && g.score==0 && g.best==37);
 }
 
 static void varied_inputs(void) {
@@ -179,7 +237,9 @@ int main(void) {
     input_and_menu();
     route_results();
     van_and_bikes();
+    depth_and_alignment();
     overtime_and_boss();
+    title_demo();
     varied_inputs();
     puts("Game rules passed.");
     return 0;

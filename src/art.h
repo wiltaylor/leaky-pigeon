@@ -13,6 +13,7 @@ static inline void scale(int id, int x, int y, int w, int h) {
 }
 
 void stage_draw(void);
+void badge(int t);
 void panel(int x, int y, int w, int h, int stroke, int fill);
 void prompt(int x, int y, int circle);
 void caption(int x, int y, const char *s, int color);

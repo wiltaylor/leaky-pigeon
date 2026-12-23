@@ -1,233 +1,194 @@
-"""Layered 8-bit street sets for the day, dusk and night runs."""
+"""Texture atlases for the three PS1 districts and the moving vehicles."""
 import random
 import sys
-from pixels import Surface, OUT, output_page
+from pixels import Surface, OUT, output_page, INK, WHITE
 
-# Lighting ramps, near-black through sunlit edges with two accent colours.
-RAMPS = [
-    (0x363666,0x464984,0x5861a0,0x8d9fd1,0xabc9ec,0xffdcab,0xb96669,0xf6937b,
-     0xfbd67f,0x54cece,0xa9e5ed,0x2d5571,0x337782,0x5bb274,0x9cda77),
-    (0x392456,0x5a416a,0x7b4777,0xb1718e,0xf2988c,0xffd292,0xb95168,0xf78171,
-     0xffb55c,0xee98a9,0xffd8b3,0x513161,0x67446e,0xb36a73,0xfa987a),
-    (0x18193f,0x262360,0x353880,0x434694,0x6c65bb,0xffcbbf,0x7b397d,0xfd5dac,
-     0xffc064,0x4ddadd,0xa1edff,0x22224f,0x26336d,0x285182,0x4b79a2)
-]
+rng=random.Random(4793)
+# Each district has four shop fronts with a matching upper storey and roof.
+# Colors are masonry, trim, sign, window frame, glass, reflection and awning.
+STYLES=[
+[(0xe8a16e,0xffddb1,0xc43543,0x502e4a,0x345578,0x58aed0,0xff6251),
+ (0x83adba,0xfff6cb,0x157064,0x28355c,0x3f77a3,0x8ce2e9,0x1ebc99),
+ (0xae6470,0xffc897,0x34519b,0x37305e,0x314678,0x6884c1,0x517ff2),
+ (0xffdb9f,0xfff9ca,0x9b3559,0x50416b,0x476290,0x87bdee,0xf1a834)],
+[(0xdf7979,0xffc89f,0xc43856,0x5c2753,0x654087,0xf2789d,0xff5957),
+ (0xedaa78,0xffebac,0x196e84,0x452858,0x463c86,0xb37dc0,0x35cdb0),
+ (0xb3618a,0xffaba5,0x812d63,0x392859,0x56467c,0xe68684,0xf5689f),
+ (0xffc65e,0xffecbc,0xc44338,0x77365b,0x5d4089,0xffa893,0xe87838)],
+[(0x413264,0x8462c7,0xc71960,0x251639,0x352268,0xef5d9e,0xef40a0),
+ (0x252757,0x4870b0,0x046298,0x121238,0x1a245c,0x4cbadf,0x03d7c9),
+ (0x40317a,0x9362bd,0xd14543,0x2d1344,0x421052,0xe56a73,0xff933e),
+ (0x223569,0x5995bc,0x5337b3,0x151440,0x0e2864,0x8988ed,0x56cfff)]]
+SIGNS=[['BAGELS','THE DAILY','BOOKS','CAFE'],['HOT CHIPS','SURF SHOP','THE PIER','GELATO'],
+       ['DISCO','ARCADE','NOODLES','LIVE TV']]
+LIGHTS=[0xffdd8a,0xffb56e,0x73fff8,0xff609f]
 
-def scene(level):
-    rng = random.Random(237+level)
-    pick = rng.choice
-    r = rng.randrange
-    ink,deep,dark,mid,light,cream,brick,red,gold,blue,glass,l1,l2,l3,l4 = RAMPS[level]
-    night = level==2
-    s=Surface(1024,112)
-    # The ground edge is at 112. Keep a generous band of negative space for flight.
-    def tree(x,h=41):
-        y=112-h
-        s.rect(x-3,y+3,6,h-3,ink)
-        s.rect(x-1,y+6,2,h-6,l2)
-        s.line(ink,(x-8,y+16),(x,y+27),(x+9,y+15),size=2)
-        for dx,dy,w in ((-9,9,11),(10,10,12),(0,1,13),(1,13,11)):
-            s.oval(x+dx,y+dy,w,w-2,l1)
-            s.oval(x+dx-1,y+dy-3,w-1,w-4,l2)
-            for i in range(14):
-                xx = x+dx+r(-w+4,w-3)
-                yy = y+dy+r(-w+3,-1)
-                s.oval(xx,yy,r(2,6),r(1,4),l3)
-                if i%2==0: s.rect(xx-2,yy-2,r(2,5),2,l4)
-        s.rect(x-5,109,10,3,ink)
+def shade(c,k):
+    return sum(min(255,int((c>>v&255)*k))<<v for v in (0,8,16))
 
-    def shop(x,w,h,name,awning,sign,body,tower=0):
-        y=112-h
-        if tower:
-            rx=x+w*2//3
-            s.rect(rx,y-8,2,8,ink)
-            s.rect(rx+13,y-8,2,8,ink)
-            s.line(ink,(rx,y-1),(rx+14,y-13))
-            s.line(ink,(rx,y-13),(rx+14,y-1))
-            s.rect(rx-2,y-22,19,15,deep)
-            s.rect(rx,y-22,5,13,dark)
-            s.rect(rx-3,y-11,20,2,ink)
-            s.poly(ink,(rx-4,y-22),(rx+6,y-28),(rx+18,y-22))
-        s.rect(x+8,y-7,13,7,deep)
-        s.rect(x+9,y-6,8,3,mid)
-        s.rect(x,y,w,h,body)
-        s.rect(x,y,3,h,ink); s.rect(x+3,y,w-3,3,deep)
-        s.rect(x,y-2,w,3,mid)
-        s.rect(x,y-2,w,1,light)
-        for _ in range(15):
-            s.rect(x+r(2,w-5),y+r(4,h-1),4,1,deep)
-        # Upper storeys.
-        for cy in range(y+6,112-45,15):
-            for cx in range(x+6,x+w-9,14):
-                s.rect(cx,cy,9,11,deep)
-                s.rect(cx+1,cy+1,7,8,pick([mid,mid,light,brick,cream if night else glass]))
-                s.rect(cx+4,cy+2,1,8,dark)
-                s.rect(cx,cy+4,9,1,dark)
-                s.rect(cx-1,cy+10,10,1,mid)
-        s.rect(x+3,82,w-6,30,ink)
-        for cx in range(x+6,x+w-13,15):
-            s.rect(cx,89,12,18,deep)
-            s.rect(cx,90,11,11,mid if night else dark)
-            s.poly(blue if night else mid,(cx,90),(cx+6,90),(cx,96))
-            s.rect(cx+2,93,2,6,light)
-            s.rect(cx+2,104,6,2,dark)
-        s.rect(x+w-19,89,13,23,deep);s.rect(x+w-17,90,9,12,dark)
-        s.rect(x+w-17,103,2,2,cream)
-        s.rect(x+1,68,w-2,16,ink)
-        s.rect(x+2,69,w-4,14,sign)
-        s.rect(x+3,70,w-6,1,awning)
-        s.letters(x+(w-(6*len(name)))//2,73,name,cream if not night else awning)
-        if night:
-            s.rect(x+1,83,w-2,2,awning)
-            s.rect(x+4,86,w-8,1,sign)
-            s.rect(x+2,88,2,24,sign)
-            s.rect(x+w-4,88,2,24,sign)
-            s.rect(x+7,91,w//3,3,awning)
-        else:
-            for i,cx in enumerate(range(x+2,x+w-5,6)):
-                s.rect(cx,83,6,6,awning if i%2 else light)
-                s.rect(cx,88,6,2,brick if i%2 else mid)
-        s.rect(x,110,w,2,deep)
+def block(level,index):
+    wall,trim,sign,edge,glass,glint,awning=STYLES[level][index]
+    lit=LIGHTS[index]
+    s=Surface(64,256,wall)
+    dark,bright=shade(wall,.8),shade(wall,1.09)
+    for y in range(0,256,4):
+        for x in range((y%8)*2-14,64,16):
+            s.rect(x,y,rng.randint(3,12),1,rng.choice([wall,dark,bright]))
+    for i in [0,60]:
+        s.rect(i,0,4,256,dark)
+        s.rect(i+1,0,2,256,trim)
+        for y in range(2,256,8): s.rect(i,y,4,1,wall)
+    # Ground floor, two plate glass windows and a recessed glass door.
+    s.rect(0,0,64,3,edge)
+    s.rect(0,2,64,2,trim)
+    s.rect(3,24,58,40,edge)
+    for i in [5,40]:
+        s.rect(i,25,19,28,glass)
+        s.poly(glint,(i,25),(i+18,25),(i,47))
+        s.line(glass,(i+5,25),(i,32))
+        s.rect(i+9,25,1,28,edge)
+        s.rect(i,44,19,1,edge)
+        s.rect(i,54,19,2,trim)
+        for u in range(3): s.rect(i+u*6,58,5,4,dark)
+    s.rect(26,26,12,36,trim)
+    s.rect(27,28,10,32,glass)
+    s.rect(28,30,8,12,glint)
+    s.rect(31,44,1,16,edge)
+    s.rect(33,47,3,1,WHITE)
+    s.rect(25,62,14,2,shade(trim,.74))
+    # Store lettering and the striped valance. A second copy at the bottom
+    # of the page can be mapped onto a projecting 3D awning.
+    s.rect(1,4,62,17,edge)
+    s.rect(2,5,60,14,sign)
+    s.rect(2,5,60,1,glint)
+    name=SIGNS[level][index]
+    s.letters(32-len(name)*3,9,name,edge)
+    s.letters(32-len(name)*3,8,name,WHITE if level!=2 else 0xffef8a)
+    for i in range(12):
+        c=awning if i%2 else trim
+        s.rect(2+i*5,20,5,5,c)
+        s.rect(2+i*5,25,5,2,shade(c,.75))
+        s.rect(2+i*5,27,5,1,edge)
+    for y0 in [64,128,192]:
+        # Two floors of windows per module, with sills, shutters, flowerpots.
+        for row in range(2):
+            y=y0+row*32
+            s.rect(0,y,64,3,trim)
+            s.rect(1,y+3,62,2,edge)
+            for j in range(3):
+                x=7+j*18
+                s.rect(x-1,y+8,14,19,edge)
+                s.rect(x,y+7,12,2,trim)
+                on=level==2 and rng.random()<.49
+                s.rect(x,y+10,12,15,lit if on else glass)
+                s.poly(glint if not on else 0xfff6a9,(x,y+10),(x+11,y+10),(x,y+22))
+                s.rect(x+5,y+10,2,15,edge)
+                s.rect(x,y+16,12,1,edge)
+                s.rect(x-2,y+25,16,2,trim)
+                s.rect(x-2,y+27,16,1,dark)
+                if j==1 and level==0 and row and index%2:
+                    s.rect(x,y+22,12,4,0x466556)
+                    for t in range(8): s.rect(x+rng.randrange(11),y+rng.randrange(20,24),2,2,0xff7379)
+        if level==2:
+            s.rect(1,y0+1,62,1,awning)
+            s.rect(2,y0+3,60,1,WHITE)
+            s.rect(1,y0+4,1,60,awning)
+    if level==2:
+        s.rect(0,3,64,2,awning)
+        s.rect(0,5,64,1,WHITE)
+        s.rect(0,19,64,1,awning)
+        for i in range(0,60,4): s.rect(i+2,22,2,1,WHITE)
+    return s
 
-    def lightpost(x):
-        s.rect(x-1,52,3,60,ink)
-        s.rect(x-2,103,5,9,deep)
-        s.rect(x-1,55,1,50,mid)
-        s.line(deep,(x-1,54),(x+4,49),(x+12,49),size=2)
-        s.rect(x+7,48,12,4,deep)
-        s.rect(x+8,51,10,2,cream if night else light)
-        if night:
-            s.rect(x+8,53,10,1,gold)
-            s.rect(x+10,54,6,1,brick)
-        s.rect(x-4,65,9,9,ink)
-        s.rect(x-3,66,7,7,brick)
-        s.rect(x-2,69,5,1,cream)
+def road():
+    a=Surface(256,256,INK)
+    for lev,(base,d1,d2,light) in enumerate([
+        (0x545777,0x484d6e,0x626588,0x858aa3),
+        (0x76547c,0x65436e,0x815e84,0xad7390),
+        (0x2d2453,0x231b4b,0x3c3069,0x794095)]):
+        s=Surface(128,128,base)
+        for x in [0,124]: s.rect(x,0,4,128,d1)
+        for i in range(650):
+            x,y=rng.randrange(128),rng.randrange(128)
+            s.rect(x,y,rng.choice([1,1,1,2,3]),1,rng.choice([base,d1,d2]))
+        for x in [11,30,54,73,96,115]:
+            for y in range(0,128,3):
+                s.rect(x+rng.randrange(-1,2),y,2,3,rng.choice([base,base,d1]))
+        if lev==2:
+            for k,x in enumerate([0,8,110,121]):
+                for j in range(35):
+                    y=rng.randrange(128)
+                    s.rect(x+rng.randrange(6),y,rng.randint(1,4),rng.randrange(1,5),
+                           rng.choice([0x51417e,0x5c356a,0x235382,0x68326c] if k%2 else [light,0x2664a0,0x9b487b]))
+        for x,y in [(1,44),(121,97)]:
+            s.rect(x,y,6,11,d1)
+            for t in range(4): s.rect(x+1,y+2*t+2,4,1,light)
+        a.paste(s,(lev%2)*128,(lev//2)*128)
+    # Sidewalk, curb and boardwalk shared across the routes.
+    for y in range(128,256,32):
+        for x in range(128,256,32):
+            a.rect(x,y,32,32,0x756e88)
+            a.rect(x+1,y+1,31,31,0xe4d4c7)
+            a.rect(x+2,y+2,30,30,rng.choice([0xb9b4bf,0xc5c1c9,0xccbfbf]))
+            for _ in range(4): a.rect(x+rng.randrange(2,28),y+rng.randrange(2,30),3,1,0xab9fa5)
+    return a
 
-    def kiosk(x):
-        s.rect(x,82,19,30,ink)
-        s.rect(x+2,84,15,25,red)
-        s.rect(x-1,82,21,3,brick)
-        s.rect(x+3,86,13,14,deep)
-        s.rect(x+4,87,11,10,light)
-        s.rect(x+5,88,9,2,ink)
-        s.rect(x+6,92,3,4,dark)
-        s.rect(x+10,92,4,1,deep)
-        s.rect(x+10,94,4,1,deep)
-        s.rect(x+4,102,10,2,brick)
+def props():
+    a=Surface(256,256)
+    # News van rear doors, side skin and broadcast livery.
+    for x,w in ((0,96),(96,112)):
+        a.rect(x,0,w,64,0x8794bc)
+        a.rect(x+1,1,w-2,61,WHITE)
+        a.rect(x+1,2,w-2,6,0xc9dded)
+        a.rect(x+1,8,w-2,36,0x174d99)
+        a.rect(x+1,9,w-2,3,0x3283c5)
+        a.rect(x+1,46,w-2,6,0xef3947)
+        a.rect(x+1,55,w-2,6,0xa9bbd6)
+        for i in (x+3,x+w-10):
+            a.rect(i,47,7,14,INK)
+            a.rect(i+1,48,5,6,0xc71436)
+            a.rect(i+1,49,5,2,0xff9a59)
+            a.rect(i+1,56,5,3,0xffb532)
+        a.letters(x+w//2-33,21,'PRESS',0x0e2857,True,2)
+        a.letters(x+w//2-33,19,'PRESS',WHITE,True,2)
+        a.rect(x+w//2-11,54,22,7,0x373c67)
+        a.rect(x+w//2-8,56,15,3,0xffcf39)
+    # Moon above the neon skyline, with a transparent border.
+    a.oval(192,150,13,13,0xffce85)
+    a.oval(191,149,12,12,0xffebaf)
+    a.oval(190,148,11,11,0xffffdb)
+    for dx,dy,r in [(3,-5,2),(-6,1,3),(4,6,2),(6,-2,1),(-2,7,1)]:
+        a.oval(192+dx,150+dy,r,r,0xffdfa1)
+    # The folder, wax stamp and toast have thick polygonal edges in game.
+    s=Surface(80,52,0xffbd23)
+    s.rect(2,2,76,47,0xffde51)
+    s.rect(3,2,74,4,0xfff392)
+    s.rect(3,36,74,11,0xffaf27)
+    s.rect(5,10,70,33,0x981537)
+    s.rect(5,8,70,32,0xf8343d)
+    s.rect(7,10,66,28,WHITE)
+    s.rect(9,12,62,24,0xef263c)
+    s.letters(22,15,'TOP',WHITE,True)
+    s.letters(18,26,'SECRET',WHITE,True)
+    a.paste(s,0,64)
+    for i,(t,c) in enumerate(zip(['CITY HALL','SUNSET PIER','NEON MILE'],[0x18846b,0xcb3441,0x5846a3])):
+        y=128+i*38
+        a.rect(0,y,160,38,0x262541)
+        a.rect(2,y+2,156,34,WHITE)
+        a.rect(4,y+4,152,30,c)
+        a.letters(80-len(t)*6,y+12,t,WHITE,False,2)
+        for p in [15,144]:
+            a.line(WHITE,(p,y+11),(p,y+26),size=3)
+            a.line(WHITE,(p-5,y+21),(p,y+26),(p+5,y+21),size=3)
+    return a
 
-    def fence(x,w):
-        s.rect(x,92,w,3,deep)
-        s.rect(x,92,w,1,light)
-        s.rect(x,106,w,3,deep)
-        for p in range(x,x+w,9):
-            s.rect(p,94,2,18,deep)
-            s.rect(p,94,1,18,mid)
-        for p in range(x,x+w,54):
-            s.rect(p-1,90,5,22,ink)
-            s.rect(p-1,90,2,22,dark)
-            s.rect(p-2,89,7,3,mid)
-            s.rect(p-2,89,7,1,light)
-
-    def palm(x,h):
-        for i in range(h):
-            dx=x-int(7*(i/h)**2)
-            s.rect(dx-2,111-i,5,1,ink if i%5==0 else l1)
-            s.rect(dx-2,111-i,1,1,l3)
-        for f in (-1,1):
-            for i,j in [(24,6),(19,-6),(13,13),(7,-12)]:
-                k=x-7
-                y=112-h
-                b=k+f*i
-                s.poly(l1,(k,y),(k+f*i//2,y+j-8),(b,y+j),(b+2*f,y+j+6),
-                       (b-3*f,y+j+2),(b-3*f,y+j+5),(k+f*i//2,y+j-1))
-                s.line(l2,(k,y),(k+f*i//2,y+j-7),(b,y+j))
-                s.line(l3,(k+f*2,y-3),(k+f*i//2,y+j-8),(b,y+j-1))
-
-    if level==0:
-        for x in range(0,1024,24):
-            s.oval(x,108,19,13,l1)
-            s.oval(x-2,102,15,10,l2)
-        fence(0,1024)
-        for x in (6,75,125,204,267,398,485,530,604,666,720,896,989):
-            tree(x,r(28,65))
-        shop(279,79,62,"BAGELS",red,brick,dark)
-        shop(359,86,77,"THE DAILY",blue,deep,brick,1)
-        shop(761,88,62,"CRUMB CO.",gold,deep,dark,1)
-        for x in [87,537,925]: kiosk(x)
-        for x in [30,234,458,615,880]: lightpost(x)
-    elif level==1:
-        s.rect(0,93,1024,19,dark)
-        for i in range(400):
-            s.rect(r(1024),r(93,111),r(1,13),1,pick([mid,light,brick,gold]))
-        for x in [118,381,755,948]:
-            s.poly(deep,(x,93),(x+46,93),(x+39,99),(x+7,99))
-            s.rect(x+21,55,2,40,ink)
-            s.poly(light,(x+19,58),(x+2,89),(x+19,89))
-            s.poly(red,(x+25,65),(x+25,89),(x+40,89))
-            s.rect(x+22,56,6,2,gold)
-        fence(0,1024)
-        for x,h in ((35,48),(75,69),(200,53),(307,42),(457,70),(514,49),
-                    (569,63),(715,53),(813,47),(881,61),(995,48)):
-            palm(x,h)
-        shop(229,70,46,"CHIPS",red,brick,mid)
-        shop(606,87,58,"THE PIER",blue,deep,brick)
-        for x in [193,367,735,942]: lightpost(x)
-    else:
-        for x in range(0,1024,28):
-            h=r(32,61)
-            s.rect(x,112-h,28,h,deep)
-            for yy in range(116-h,105,8):
-                for xx in range(x+4,x+24,6):
-                    s.rect(xx,yy,4,4,pick([dark,mid,brick,ink]))
-        fence(0,1024)
-        shop(11,68,61,"NOODLES",red,brick,dark)
-        shop(80,98,75,"ARCADE",blue,dark,deep,1)
-        shop(304,81,63,"LIVE TV",gold,brick,deep)
-        shop(386,71,46,"MOTEL",red,dark,brick)
-        shop(505,83,88,"THE COO",blue,dark,brick,1)
-        shop(696,98,62,"DISCO",red,brick,dark)
-        shop(794,99,49,"HOT WINGS",gold,dark,deep)
-        for x in [198,255,488,623,661,932,984]: tree(x,r(27,53))
-        for x in [190,411,643,956]: lightpost(x)
-        for x in (44,268,482,938): kiosk(x)
-        for x,y,label,color in ((100,16,"PLAY",red),(413,28,"ZZZ",blue),(731,15,"COO",red)):
-            s.rect(x,y,15,51,ink)
-            s.rect(x+1,y+1,13,49,brick)
-            s.rect(x+2,y+2,11,47,deep)
-            for u,ch in enumerate(label): s.letters(x+5,y+5+u*11,ch,color,True)
-    # Road and pavement, a separate, faster-moving layer.
-    road=Surface(256,64,deep)
-    road.rect(0,0,256,8,mid)
-    road.rect(0,0,256,1,light)
-    road.rect(0,6,256,1,light)
-    road.rect(0,8,256,3,ink)
-    for x in range(0,256,32):
-        road.line(dark,(x,1),(x-2,6))
-        road.rect(x,7,15,2,cream if x%64 else gold)
-    for _ in range(40):
-        road.rect(r(256),r(12,56),r(1,8),1,pick([ink,dark]))
-    for x in range(0,256,64):
-        road.rect(x,28,34,2,mid)
-        road.rect(x,28,34,1,light)
-        road.rect(x+20,52,34,2,mid)
-    road.rect(0,58,256,1,ink)
-    road.rect(0,59,256,2,gold)
-    road.rect(0,62,256,2,ink)
-    if night:
-        for _ in range(35):
-            road.rect(r(256),r(13,56),r(6,21),1,pick([brick,dark,mid]))
-    return s,road
-
-if __name__=="__main__":
-    with (OUT/"streets.bin").open("wb") as dest:
-        for level in range(3):
-            s,road = scene(level)
-            for i in range(3):
-                target=Surface(256,224)
-                if i<2:
-                    target.paste(s,-i*512,0)
-                    target.paste(s,-i*512-256,112)
-                else:
-                    target=road
-                output_page("layer",256,target.h,target.data,"--preview" in sys.argv)
-                dest.write((OUT/"layer.bin").read_bytes())
+with (OUT/'streets.bin').open('wb') as data:
+    def page(name,s):
+        output_page(name,256,256,s.data,'--preview' in sys.argv)
+        data.write((OUT/(name+'.bin')).read_bytes())
+    for lev in range(3):
+        surface=Surface(256,256)
+        for i in range(4): surface.paste(block(lev,i),64*i,0)
+        page('city'+str(lev),surface)
+    page('asphalt',road())
+    page('objects',props())

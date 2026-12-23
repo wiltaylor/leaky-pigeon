@@ -5,7 +5,7 @@ PORT ?= 8077
 CORE := $(CURDIR)/build/core/pcsx
 export PLAYWRIGHT_BROWSERS_PATH ?= $(CURDIR)/.tools/browsers
 
-.PHONY: all disc serve release source emulator native clean test test-web test-redux test-duck rules campaign
+.PHONY: all disc trial serve release source emulator native clean test test-web test-redux test-duck rules campaign
 all: disc
 
 build/art:
@@ -34,10 +34,14 @@ build/psx/build.ninja: CMakeLists.txt disc/iso.xml
 		-DHOST_PYTHON="$(if $(findstring /,$(PY)),$(abspath $(PY)),$(PY))" \
 		-DCMAKE_TOOLCHAIN_FILE="$(SDK)/lib/libpsn00b/cmake/sdk.cmake"
 
-disc: build/art/sounds.bin build/art/samples.h build/art/cast.bin build/art/cast.h \
-      build/art/skies.bin build/art/streets.bin build/art/title.bin build/art/ui.bin build/psx/build.ninja
+build/art/models.h build/art/meshes.h &: tools/models.py | build/art
+	$(PY) tools/models.py
+
+disc trial: build/art/sounds.bin build/art/samples.h build/art/cast.bin build/art/cast.h \
+      build/art/skies.bin build/art/streets.bin build/art/models.h build/art/meshes.h \
+      build/art/title.bin build/art/ui.bin build/psx/build.ninja
 	cmake --build build/psx
-	$(PY) tools/disc.py
+	$(PY) tools/disc.py $(if $(filter trial,$@),--trial)
 
 web/pigeon.png: tools/mark.py tools/cast.py tools/pixels.py
 	$(PY) tools/mark.py

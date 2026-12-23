@@ -78,7 +78,8 @@ static void hud(void) {
             sparkle(131,11,1+(g.tick/7)%3,WHITE);
         }
     }
-    if (!g.endless) {
+    if (g.demo) center(272,HUD_TEXT,"DEMO",MINT,BOLD);
+    else if (!g.endless) {
         int sec=(g.time+59)/60;
         sprintf(label,"%d:%02d",sec/60,sec%60);
         int c=sec>10?YELLOW:RED;
@@ -127,12 +128,17 @@ static void ticker(void) {
         center(184,NEWS_TEXT,label,WHITE,SMALL);
         return;
     } else if (g.carrying) {
-        s=g.van.age?"HOLD CIRCLE ABOVE THE VAN":"FILE SECURED! FIND THE PRESS VAN";
+        s=g.van.age && !g.van.leaving?"HOLD CIRCLE IN THE VAN LANE":"FILE SECURED! FIND THE PRESS VAN";
         c=MINT;
     } else if (g.parcel.age) {
         s="SENDING TO THE NEWSROOM...";
+    } else if (g.folder.age && distance(g.y,pickup_height(&g.folder))>=74*F) {
+        s=g.y<g.folder.y?"FLY UP TO THE FILE":"DIVE DOWN TO THE FILE";
+        c=YELLOW;
     } else if (g.level==0 && !g.leaks && !g.endless) {
-        s="FLY INTO A YELLOW FILE TO GRAB IT";
+        s=g.folder.age && distance(g.x,g.folder.x)>109*F ?
+            (g.x>g.folder.x?"STEER LEFT TO THE FILE":"STEER RIGHT TO THE FILE"):
+            "FLY THROUGH THE YELLOW FILE";
         c=YELLOW;
     } else if (!g.endless && g.leaks>=routes[g.level].files && !g.boss) {
         s="HOLD CROSS TO POOP ON CYCLISTS";
@@ -150,19 +156,19 @@ static void intro(void) {
     const Route *r=&routes[g.level];
     int x=160;
     if (g.age<12) x+=(12-g.age)*(12-g.age)*2;
-    if (g.age>96) x-=(g.age-96)*(g.age-96)*2;
-    panel(x-117,68,234,85,INK,PANEL);
-    box(x-106,94,212,1,0x545281);
+    if (g.age>75) x-=(g.age-75)*(g.age-75);
+    panel(x-113,39,226,64,INK,PANEL);
+    box(x-102,58,204,1,0x545281);
     if (g.endless) {
-        center(x,79,"ENDLESS FLIGHT",MINT,BOLD);
-        headline(x,103,"OVERTIME",YELLOW);
-        center(x,133,"NO DEADLINE. ONE LAST RUN.",WHITE,SMALL);
+        center(x,46,"ENDLESS FLIGHT",MINT,BOLD);
+        headline(x,65,"OVERTIME",YELLOW);
+        center(x,88,"NO DEADLINE. ONE LAST RUN.",WHITE,SMALL);
     } else {
         sprintf(s,"ROUTE %02d  /  %02d",g.level+1,ROUTES);
-        center(x,79,s,AQUA,BOLD);
-        headline(x,103,r->name,YELLOW);
+        center(x,46,s,AQUA,BOLD);
+        headline(x,65,r->name,YELLOW);
         sprintf(s,"LEAK %d FILES    SPLAT %d RIDERS",r->files,r->hits);
-        center(x,133,s,WHITE,BOLD);
+        center(x,88,s,WHITE,BOLD);
     }
 }
 static void guide(void) {
@@ -173,16 +179,16 @@ static void guide(void) {
     draw(BIRD+(g.age/4)%8,21,38);
     draw(FILE_ICON,49,61);
     text(84,54,"D-PAD   /   FLY",AQUA,BOLD);
-    text(84,67,"FLY INTO A SECRET FILE.",WHITE,SMALL);
+    text(84,67,"STEER AND CLIMB TO THE FILE.",WHITE,SMALL);
     scale(PRESS,19,86,56,35);
     box(21,99,32,10,0x17519e);
     text(22,101,"PRESS",WHITE,SMALL);
     text(84,89,"CIRCLE   /   LEAK",RED,BOLD);
-    text(84,102,"HOLD OVER A PRESS VAN.",WHITE,SMALL);
+    text(84,102,"MATCH THE VAN LANE AND HOLD.",WHITE,SMALL);
     scale(RIDER+(g.age/4)%6,26,121,40,40);
     draw(DROP,46,116);
     text(84,127,"CROSS   /   POOP",AQUA,BOLD);
-    text(84,140,"HOLD TO SPLAT CYCLISTS.",WHITE,SMALL);
+    text(84,140,"LINE UP WITH A RIDER AND HOLD.",WHITE,SMALL);
     draw(DRONE+(g.age/2)%4,20,170);
     draw(TOAST,51,168);
     text(84,165,"DODGE GULLS AND DRONES.",YELLOW,BOLD);
@@ -264,6 +270,7 @@ static void defeat(void) {
 void game_draw(void) {
     if (g.screen==TITLE) {
         title_draw(g.age);
+        badge(g.age);
         if (g.best) {
             char s[32];
             sprintf(s,"BEST %06d",g.best);
@@ -276,7 +283,12 @@ void game_draw(void) {
     hud();
     switch (g.screen) {
         case INTRO: intro(); break;
-        case FLIGHT: ticker(); break;
+        case FLIGHT:
+            if (g.demo) {
+                box(0,NEWS_TOP,320,240-NEWS_TOP,INK);
+                center(160,NEWS_TEXT,"PRESS START TO PLAY",g.tick%64<47?YELLOW:WHITE,BOLD);
+            } else ticker();
+            break;
         case SCOOP:
             ticker();
             if (g.age>12) {

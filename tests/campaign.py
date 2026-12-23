@@ -16,13 +16,13 @@ class Integers(ctypes.LittleEndianStructure):
 def fields(names):
     return [(k, ctypes.c_int32) for k in names.split()]
 class Pickup(Integers):
-    _fields_ = fields("x y delay age")
+    _fields_ = fields("x y z delay age")
 class Van(Integers):
-    _fields_ = fields("x delay age leaving")
+    _fields_ = fields("x z delay age leaving")
 class Rider(Integers):
-    _fields_ = fields("x y speed kind age hit quip id")
+    _fields_ = fields("x z vx speed kind age hit quip id yaw")
 class Foe(Integers):
-    _fields_ = fields("x y base speed kind age hit")
+    _fields_ = fields("x y z base speed kind age hit")
 class State(Integers):
     _fields_ = (fields("""
         screen previous age tick level endless boss mayor_hp
@@ -31,7 +31,7 @@ class State(Integers):
         next_rider next_foe serial file_count notice_age notice news news_age focus
         van_near stage_time seed
     """)+[("folder",Pickup),("bread",Pickup),("van",Van)] +
-        fields("parcel_x parcel_y parcel_age parcel_sx parcel_sy")+
+        fields("parcel_x parcel_y parcel_z parcel_age parcel_sx parcel_sy")+
         [("bike",Rider*4),("foes",Foe*3)])
 
 def offset(symbol):
@@ -42,26 +42,31 @@ def offset(symbol):
 
 def steer(g):
     x,y=g.x//16,g.y//16
-    tx,ty=115,85
+    tx,ty=0,360
     if g.boss:
-        tx=g.bike[0].x//16+7
-        ty=83
+        tx=g.bike[0].x//16
     elif g.carrying:
-        tx=185
+        tx=g.van.x//16 if g.van.age and not g.van.leaving else 0
     elif g.folder.age:
-        tx=min(179,g.folder.x//16)
-        ty=g.folder.y//16
+        tx,ty=g.folder.x//16,g.folder.y//16
     elif g.bread.age and g.health<3:
-        ty=g.bread.y//16
+        tx,ty=g.bread.x//16,g.bread.y//16
+    else:
+        for rider in g.bike:
+            if rider.id and not rider.hit and 745<rider.z//16<1930:
+                tx=(rider.x+3*rider.vx)//16
+                break
     for foe in g.foes:
-        if foe.age and not foe.hit and -25<foe.x//16-x<90 and abs(foe.y//16-ty)<24:
-            ty=50 if foe.y//16>92 else 139
+        if (foe.age and not foe.hit and 510<foe.z//16<1450 and
+                abs(foe.x//16-x)<175 and abs(foe.y//16-ty)<105):
+            ty=254 if foe.y//16>369 else 484
     # Only use the ordinary pad. The game does the aiming and collecting.
-    pad=CROSS|CIRCLE
-    if x<tx-8: pad|=RIGHT
-    if x>tx+8: pad|=LEFT
-    if y>ty+7: pad|=UP
-    if y<ty-7: pad|=DOWN
+    pad=CIRCLE if g.van_near else 0
+    if g.focus>=0 or g.tick%172<32: pad|=CROSS
+    if x+g.vx//8<tx-21: pad|=RIGHT
+    if x+g.vx//8>tx+21: pad|=LEFT
+    if y+g.vy//8<ty-12: pad|=UP
+    if y+g.vy//8>ty+12: pad|=DOWN
     return pad
 
 def test(disc="web/LeakyPigeon.iso"):
@@ -89,6 +94,10 @@ def test(disc="web/LeakyPigeon.iso"):
     ram=c.core.memory()
     g=State.from_address(ram+offset("game"))
     peak=ctypes.c_uint.from_address(ram+offset("peak_bytes"))
+    overflows=ctypes.c_uint.from_address(ram+offset("overflows"))
+    triangles=ctypes.c_uint.from_address(ram+offset("triangles"))
+    most_triangles=0
+    fields=missed=0
     assert g.screen==TITLE and g.age>0, (g.screen,g.age)
     save("title")
     tap(SELECT)
@@ -117,17 +126,28 @@ def test(disc="web/LeakyPigeon.iso"):
         assert g.level==level
         while g.screen==INTRO: frames(1)
         while g.screen in (FLIGHT,SCOOP) and c.frames<25000:
-            if g.tick==90: save(f"route{level+1}")
+            if g.tick==46: save(f"route{level+1}")
             if g.tick==172: save(f"street{level+1}")
             if g.leaks==1 and g.news_age==163: save(f"leak{level+1}")
             if any(r.hit==22 for r in g.bike): save(f"splat{level+1}")
+            if g.van.age==60: save(f"van{level+1}")
+            if g.focus>=0 and not g.reload: save("locked")
+            if g.folder.age==97: save(f"file{level+1}")
+            if any(f.age==68 for f in g.foes): save(f"hazard{level+1}")
+            if g.bread.age==90: save(f"toast{level+1}")
             if g.van_near: save("target")
             if g.parcel_age==13: save("delivery")
             if g.boss and g.stage_time==106: save("boss")
             if g.boss and g.mayor_hp==1: save("boss_hit")
             if g.boss and g.bike[0].hit==100: save("umbrella")
             if g.screen==SCOOP and g.age==36: save("final" if g.boss else f"scoop{level+1}")
+            before=g.tick
+            active=g.screen==FLIGHT
             frames(1,steer(g))
+            if active and g.screen==FLIGHT:
+                fields+=1
+                missed+=g.tick==before
+                most_triangles=max(most_triangles,triangles.value)
         print(f"Route {level+1} / ticks {g.tick}, files {g.leaks}, splats {g.splats}, hearts {g.health}, score {g.score}")
         frames(85)
         save(f"paper{level+1}")
@@ -138,7 +158,8 @@ def test(disc="web/LeakyPigeon.iso"):
     frames(330)
     save("endless")
     assert g.screen==FLIGHT
-    frames(6000)
+    while g.screen==FLIGHT and c.frames<25000: frames(10)
+    frames(60)
     assert g.screen==DEFEAT, (g.health, g.time, g.screen)
     save("gameover")
     tap(START)
@@ -148,8 +169,10 @@ def test(disc="web/LeakyPigeon.iso"):
     assert g.screen==TITLE and g.best>0
     frames(40)
     save("return")
-    print(f"Peak display list {peak.value} of 32768 bytes")
-    assert 0 < peak.value < 32768
+    print(f"Peak display list {peak.value} of 65536 bytes")
+    print(f'Peak 3D model triangle count {most_triangles}. {fields-missed} updates in {fields} flight fields.')
+    assert 0 < peak.value < 65536 and not overflows.value
+    assert most_triangles>500
     (path/"run.json").write_text(json.dumps({"inputs": sequence,"at":shots}))
     out.close()
     c.close()

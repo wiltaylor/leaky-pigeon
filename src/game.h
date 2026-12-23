@@ -2,9 +2,10 @@
 #include <stdint.h>
 #include <psxpad.h>
 
-/* Simulation units are sixteenths of a pixel. The world advances once per
- * NTSC field. The same integers drive movement, collision and aiming cues. */
+/* Positions are sixteenths of a centimetre relative to the moving camera.
+ * The same world-space volumes drive collection, aiming and collision. */
 #define F 16
+#define BIRD_Z 614
 #define RIDERS 4
 #define FOES 3
 #define DROPS 8
@@ -13,12 +14,11 @@
 #define ROUTES 3
 #define BOSS_KIND 4
 #define BOSS_HP 3
-#define MAGNET 49
-#define LANE_NEAR 216
-#define LANE_FAR 207
-#define ROAD_MARK 210
-#define LOW_FLIGHT 137
-#define HIGH_FLIGHT 52
+#define MAGNET 149
+#define LOW_FLIGHT 242
+#define HIGH_FLIGHT 496
+#define MAX_X 398
+#define RIDER_HEIGHT 162
 #define UMBRELLA_UP 55
 #define UMBRELLA_DOWN 151
 #define SCORE_MAX 999999
@@ -39,28 +39,28 @@ typedef struct {
 } Route;
 
 typedef struct {
-    int x, y, speed, kind, age, hit, quip, id;
+    int x, z, vx, speed, kind, age, hit, quip, id, yaw;
 } Rider;
 typedef struct {
-    int x, y, base, speed, kind, age, hit;
+    int x, y, z, base, speed, kind, age, hit;
 } Foe;
 typedef struct {
-    int x, y, vx, vy, target_id, age, stain, perfect;
+    int x, y, z, vx, vy, vz, target_id, age, stain, perfect;
 } Dropping;
 typedef struct {
-    int x, y, life, vx, vy, kind;
+    int x, y, z, life, vx, vy, vz, kind;
 } Particle;
 typedef struct {
-    int x, y, life, points;
+    int x, y, z, life, points;
 } Points;
 typedef struct {
-    int x, y, delay, age;
+    int x, y, z, delay, age;
 } Pickup;
 typedef struct {
-    int x, delay, age, leaving;
+    int x, z, delay, age, leaving;
 } PressVan;
 typedef struct {
-    int x, y, age, start_x, start_y;
+    int x, y, z, age, start_x, start_y;
 } Parcel;
 typedef struct {
     enum Screen screen, from;
@@ -79,14 +79,19 @@ typedef struct {
     Dropping drops[DROPS];
     Particle fx[SPARKS];
     Points points[6];
-    int sound_off, music_off;
+    int sound_off, music_off, demo;
 } Game;
 extern Game game;
 extern const Route routes[ROUTES];
 extern const char *const headlines[][2];
 extern const char *const quips[];
 extern const char *const messages[];
+static inline int road_speed(void) { return 16+game.level*2; }
+static inline int perfect_aim(const Rider *r) {
+    return distance(game.x,r->x)<=53*F && r->z>=875*F && r->z<=1270*F;
+}
 int wave(int tick, int period, int amplitude);
+static inline int pickup_height(const Pickup *p) { return p->y+wave(p->age,105,17*F); }
 void game_init(void);
 void game_step(unsigned pad, unsigned pressed);
 void game_draw(void);
