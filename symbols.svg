@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 292 292" width="292" height="292">
+  <defs>
+    <pattern id="mesh" patternUnits="userSpaceOnUse" width="4" height="4">
+      <circle cx="2" cy="2" r="1.1" fill="#080911" opacity=".25"/>
+    </pattern>
+  </defs>
+  <rect width="292" height="292" fill="url(#mesh)"/>
+  <g fill="none" stroke="#a9aecf" stroke-width="3.5" opacity=".05">
+  <path d="M54 41 93 80M54 80 93 41" transform="rotate(13 73 60)"/>
+  <path d="M222 77 253 130H191Z" transform="rotate(18 222 103)"/>
+  <circle cx="73" cy="210" r="26"/>
+  <rect width="45" height="45" x="199" y="230" transform="rotate(-15 221 252)"/>
+  </g>
+</svg>
