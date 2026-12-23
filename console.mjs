@@ -18,7 +18,7 @@ export class Console {
     const wasm = embedded && URL.createObjectURL(new Blob([embedded.wasm],{type:"application/wasm"}));
     const loadDisc = async () => {
       if (embedded) return embedded.disc;
-      const response = await fetch("./LeakyPigeon.iso");
+      const response = await fetch(document.getElementById("download").href);
       if (!response.ok) throw new Error("Cannot read LeakyPigeon.iso");
       return new Uint8Array(await response.arrayBuffer());
     };
