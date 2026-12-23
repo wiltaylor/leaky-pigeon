@@ -3,11 +3,12 @@
   <track type="data">
     <identifiers system="PLAYSTATION" volume="LEAKY_PIGEON"
       volume_set="LEAKY_PIGEON" publisher="THE DAILY COO"
-      data_preparer="PSN00BSDK" application="PLAYSTATION" />
+      data_preparer="PSN00BSDK" application="PLAYSTATION" creation_date="2026122306513300+40" />
+    <default_attributes gmt_offs="0" />
     <directory_tree>
-      <file name="SYSTEM.CNF" type="data" source="${PROJECT_SOURCE_DIR}/disc/system.cnf" />
-      <file name="PIGEON.EXE" type="data" source="pigeon.exe" />
-      <file name="README.TXT" type="data" source="${PROJECT_SOURCE_DIR}/disc/readme.txt" />
+      <file name="SYSTEM.CNF" type="data" source="track/SYSTEM.CNF" />
+      <file name="PIGEON.EXE" type="data" source="track/PIGEON.EXE" />
+      <file name="README.TXT" type="data" source="track/README.TXT" />
       <dummy sectors="150"/>
     </directory_tree>
   </track>

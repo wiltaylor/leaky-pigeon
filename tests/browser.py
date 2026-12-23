@@ -92,8 +92,13 @@ def test(url,pw,engine):
     assert compare(pause,canvas(desktop))>23000
     desktop.locator("#controls").click()
     assert desktop.locator("#help").is_visible()
+    # Emulation stops synchronously. A repaint already queued for the last
+    # emulated field can still arrive at the next display refresh.
+    stopped=desktop.evaluate("audioCount")
+    desktop.evaluate("new Promise(resolve=>requestAnimationFrame(resolve))")
     helpFrame=canvas(desktop)
     wait(desktop,330)
+    assert desktop.evaluate("audioCount")==stopped, "emulation advanced during help"
     assert compare(helpFrame,canvas(desktop))==0
     desktop.screenshot(path=out/"help.png")
     desktop.keyboard.press("Escape")

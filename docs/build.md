@@ -24,7 +24,7 @@ The script verifies the Linux PSn00bSDK archive and puts the SDK and Python envi
 * `tools/disc.py` exports a 2048-byte-per-sector ISO from the data track. The copy in `web/` is used for both emulation and downloading.
 * `tools/player.py` bundles the WebAssembly core, the ISO, the player and the emulator source into a single offline HTML file. `make source` also creates the project source ZIP. All release downloads and their SHA-256 checksums are written to `release/`.
 
-The ISO's filesystem timestamps can change between builds. Compare the extracted executable when testing independent builds.
+The build stages the three disc files under `build/psx/track/` with the release timestamps. A fresh checkout with the same toolchain and inputs can reproduce the published ISO and raw disc byte for byte.
 
 ## Browser emulator
 

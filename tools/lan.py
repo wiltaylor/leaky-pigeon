@@ -9,6 +9,7 @@ import webbrowser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from ipaddress import ip_address, ip_interface
 from pathlib import Path
+from threading import Thread
 
 class GameFiles(SimpleHTTPRequestHandler):
     extensions_map = {**SimpleHTTPRequestHandler.extensions_map,
@@ -25,6 +26,12 @@ class LocalServer(ThreadingHTTPServer):
     request_queue_size=32
     def verify_request(self, request, peer):
         return ip_address(peer[0]) in self.subnet
+
+def launch(url):
+    try:
+        webbrowser.open(url)
+    except webbrowser.Error:
+        print('Open the address above in a browser.',file=sys.stderr)
 
 def primary_lan():
     """Read Linux routing information without contacting a remote host."""
@@ -64,10 +71,9 @@ def main():
         url=f'http://{host}:{server.server_port}/'
         print(f'Leaky Pigeon  {url}   Press Ctrl+C to stop.',flush=True)
         if args.open:
-            try:
-                webbrowser.open(url)
-            except webbrowser.Error:
-                pass
+            # Some browser commands stay attached until their window closes.
+            # Accept requests immediately even when the launcher blocks.
+            Thread(target=launch,args=(url,),daemon=True).start()
         try:
             server.serve_forever()
         except KeyboardInterrupt:

@@ -31,6 +31,7 @@ build/art/sounds.bin build/art/samples.h &: tools/audio.py | build/art
 
 build/psx/build.ninja: CMakeLists.txt disc/iso.xml
 	cmake -G Ninja -S . -B build/psx -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_LIBDIR=lib \
+		-DHOST_PYTHON="$(if $(findstring /,$(PY)),$(abspath $(PY)),$(PY))" \
 		-DCMAKE_TOOLCHAIN_FILE="$(SDK)/lib/libpsn00b/cmake/sdk.cmake"
 
 disc: build/art/sounds.bin build/art/samples.h build/art/cast.bin build/art/cast.h \
@@ -64,6 +65,7 @@ build/core/extracted: web/emu/source.tar.gz
 
 emulator: build/core/extracted
 	CORE="$(CORE)" ./emulator/build.sh
+	chmod 644 web/emu/psx.wasm
 
 native: build/native.so
 

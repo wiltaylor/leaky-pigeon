@@ -7,6 +7,16 @@ foreach(asset sounds title ui skies streets cast)
   psn00bsdk_target_incbin(pigeon PRIVATE ${asset}_data
     "${PROJECT_SOURCE_DIR}/build/art/${asset}.bin")
 endforeach()
-psn00bsdk_add_cd_image(disc LeakyPigeon disc/iso.xml
+
+# mkpsxiso records file dates. Stage copies with stable timestamps without
+# touching the actual sources, and use a normal stamp for incremental builds.
+set(HOST_PYTHON python3 CACHE STRING "Host Python 3 interpreter")
+add_custom_command(OUTPUT track.stamp
+  COMMAND "${HOST_PYTHON}" "${PROJECT_SOURCE_DIR}/tools/stage.py"
+  COMMAND "${CMAKE_COMMAND}" -E touch track.stamp
+  BYPRODUCTS track/PIGEON.EXE track/SYSTEM.CNF track/README.TXT
   DEPENDS pigeon "${PROJECT_SOURCE_DIR}/disc/system.cnf" "${PROJECT_SOURCE_DIR}/disc/readme.txt"
-          "${PROJECT_SOURCE_DIR}/disc/iso.xml")
+          "${PROJECT_SOURCE_DIR}/tools/stage.py"
+  VERBATIM)
+psn00bsdk_add_cd_image(disc LeakyPigeon disc/iso.xml
+  DEPENDS track.stamp "${PROJECT_SOURCE_DIR}/disc/iso.xml")
