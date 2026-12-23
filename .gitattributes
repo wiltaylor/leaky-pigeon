@@ -1,0 +1,9 @@
+* text=auto eol=lf
+disc/system.cnf -text whitespace=cr-at-eol
+*.iso binary
+*.bin binary
+*.png binary
+*.woff2 binary
+*.wasm binary
+*.gz binary
+web/fonts/OFL.txt -whitespace
